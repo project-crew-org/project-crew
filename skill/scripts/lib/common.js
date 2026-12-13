@@ -1,0 +1,221 @@
+// Shared helpers for Project Crew hooks and tools. Node stdlib only.
+"use strict";
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+function readStdin() {
+  return new Promise((resolve) => {
+    let raw = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => (raw += chunk));
+    process.stdin.on("end", () => {
+      try {
+        resolve({ payload: JSON.parse(raw || "{}"), raw });
+      } catch (err) {
+        resolve({ payload: null, raw, error: String(err) });
+      }
+    });
+    process.stdin.on("error", (err) => resolve({ payload: null, raw, error: String(err) }));
+  });
+}
+
+function projectDir(payload) {
+  return process.env.CLAUDE_PROJECT_DIR || (payload && payload.cwd) || process.cwd();
+}
+
+function crewDir(project) {
+  return path.join(project, ".claude", "crew");
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function loadConfig(project) {
+  return readJson(path.join(crewDir(project), "config.json"), {});
+}
+
+// The crew's brain folder when a config or spec doesn't name one. Setup always writes "brainDir", so this
+// only applies to a project whose config is missing or incomplete.
+const DEFAULT_BRAIN_DIR = "crew-knowledge";
+
+// The team's own settings (.claude/crew/settings.json). Setup creates the file once; upgrades only add new keys.
+// Every reader gets these defaults for anything the file doesn't set.
+const DEFAULT_SETTINGS = {
+  freshness: {
+    verifyDays: 90, // a section not verified for this many days counts as expired
+    briefLines: 3, // at most this many freshness lines in the session brief
+    minChangedFiles: 1, // a section is flagged when at least this many files it covers changed since it was verified
+  },
+  brief: {
+    staleDays: 7, // CURRENT-STATE.md older than this gets a warning in the session brief
+  },
+  crew: {
+    members: {}, // "<member>": false leaves a member out (takes effect after /crew-setup --upgrade)
+  },
+  crewMain: {
+    fullTools: false, // true: crew-main keeps every built-in tool (takes effect after /crew-setup --upgrade, in a new tab)
+    // Built-in tools crew-main leaves out unless fullTools is true. Used rarely, and each costs 1,000 to 2,000 tokens a session.
+    leaveOut: ["Monitor", "Workflow", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "EnterWorktree", "ExitWorktree", "NotebookEdit", "ReportFindings"],
+  },
+  mcp: {
+    model: "haiku", // model for the crew-mcp-* members: they fetch and summarise
+    servers: {}, // "<server>": { "use": "main" | "member" | "off", "writes": false }
+  },
+};
+
+function mergeDefaults(defaults, given) {
+  const out = {};
+  for (const [k, v] of Object.entries(defaults)) {
+    const g = given && given[k];
+    out[k] = v && typeof v === "object" && !Array.isArray(v) ? mergeDefaults(v, g) : g !== undefined && g !== null && typeof g === typeof v ? g : v;
+  }
+  for (const [k, g] of Object.entries(given || {})) if (!(k in out)) out[k] = g;
+  return out;
+}
+
+function loadSettings(project) {
+  return mergeDefaults(DEFAULT_SETTINGS, readJson(path.join(crewDir(project), "settings.json"), {}));
+}
+
+// The local calendar day as YYYY-MM-DD (not UTC, so an evening entry doesn't land on tomorrow).
+function today(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Who is acting: a crew member (subagent) or the main session.
+// The agent the project's sessions start as (config "mainAgent", set by setup), or null.
+// Hooks report its name as agent_type even for the main session, so it counts as "main".
+let mainAgentCache;
+function mainAgentOf(payload) {
+  if (mainAgentCache === undefined) mainAgentCache = loadConfig(projectDir(payload)).mainAgent || null;
+  return mainAgentCache;
+}
+
+function agentOf(payload) {
+  if (payload && payload.agent_type && payload.agent_type === mainAgentOf(payload) && !payload.agent_id) return "main";
+  if (payload && payload.agent_type) return payload.agent_type;
+  if (payload && payload.agent_id) return "subagent";
+  return "main";
+}
+
+const REDACTIONS = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[private key]"],
+  [/\b(authorization|proxy-authorization)\s*:\s*\S+(\s+\S+)?/gi, "$1: [redacted]"],
+  [/\bbearer\s+[A-Za-z0-9._~+\/=-]{8,}/gi, "Bearer [redacted]"],
+  [/(--?(?:password|passwd|token|secret|api[_-]?key|client[_-]?secret))(=|\s+)("[^"]*"|'[^']*'|\S+)/gi, "$1$2[redacted]"],
+  [/(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret)(\s*=)("[^"]*"|'[^']*'|[^\s,;&|]+)/gi, "$1$2[redacted]"],
+  [/\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret)(\s*:\s?)("[^"]*"|'[^']*'|[^\s,;&|]+)/gi, "$1$2[redacted]"],
+  [/\bAKIA[0-9A-Z]{16}\b/g, "[aws key]"],
+  [/\b(gh[pousr]_[A-Za-z0-9]{20,})\b/g, "[token]"],
+  [/:\/\/([^\/\s:@]+):([^\/\s@]+)@/g, "://$1:[redacted]@"],
+  [/\b[A-Za-z0-9+\/]{48,}={0,2}\b/g, "[long value]"],
+];
+
+function redact(text, max = 300) {
+  let out = String(text == null ? "" : text);
+  for (const [pattern, replacement] of REDACTIONS) out = out.replace(pattern, replacement);
+  out = out.replace(/\s+/g, " ").trim();
+  return out.length > max ? out.slice(0, max) + "..." : out;
+}
+
+function appendLine(file, obj) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, JSON.stringify(obj) + "\n");
+  } catch (err) {
+    // Logging must never break a session.
+  }
+}
+
+function auditFile(project, date = new Date()) {
+  return path.join(crewDir(project), "audit", today(date) + ".jsonl");
+}
+
+function expandHome(p) {
+  if (p === "~") return os.homedir();
+  if (p.startsWith("~/")) return path.join(os.homedir(), p.slice(2));
+  return p;
+}
+
+// Small glob to regex: ** any depth, * one segment, ? one char.
+function globToRegex(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        const slashAfter = glob[i + 2] === "/";
+        re += slashAfter ? "(?:.*/)?" : ".*";
+        i += slashAfter ? 2 : 1;
+      } else {
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else if ("\\^$+.()|{}[]".includes(c)) {
+      re += "\\" + c;
+    } else {
+      re += c;
+    }
+  }
+  return new RegExp("^" + re + "$");
+}
+
+// Does an absolute path match a pattern? Patterns without "/" match the file name.
+// Patterns starting with "~/" or "/" match absolute paths; others match the path relative to the project.
+function matchPath(absPath, pattern, project) {
+  const pat = expandHome(pattern);
+  if (!pat.includes("/")) return globToRegex(pat).test(path.basename(absPath));
+  if (path.isAbsolute(pat)) return globToRegex(pat).test(absPath);
+  const rel = path.relative(project, absPath).split(path.sep).join("/");
+  if (rel.startsWith("..")) return globToRegex("**/" + pat.replace(/^\*\*\//, "")).test(absPath);
+  return globToRegex(pat).test(rel);
+}
+
+function matchAny(absPath, patterns, project) {
+  return (patterns || []).find((p) => matchPath(absPath, p, project)) || null;
+}
+
+// Resolve a path the way the tool will see it, plus its real target if it is a symlink.
+function resolvePaths(p, cwd) {
+  const abs = path.resolve(cwd || process.cwd(), expandHome(String(p)));
+  const out = [abs];
+  try {
+    const real = fs.realpathSync(abs);
+    if (real !== abs) out.push(real);
+  } catch (err) {
+    // The file may not exist yet; the plain path is enough.
+  }
+  return out;
+}
+
+module.exports = {
+  readStdin,
+  projectDir,
+  crewDir,
+  readJson,
+  loadConfig,
+  DEFAULT_BRAIN_DIR,
+  loadSettings,
+  mainAgentOf,
+  mergeDefaults,
+  DEFAULT_SETTINGS,
+  today,
+  agentOf,
+  redact,
+  appendLine,
+  auditFile,
+  expandHome,
+  globToRegex,
+  matchPath,
+  matchAny,
+  resolvePaths,
+};

@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.0
+
+First release.
+
+- `/crew-setup` gives any repo a brain, a crew and a guard, or adds a teammate to a crew that already exists. It reads the repo, picks the recommended defaults, shows what it will write, and writes nothing before the person approves. Running it again is safe.
+- The brain: the project's current state, decisions, meetings and each person's daily log, in its own `crew-knowledge/` folder. It learns from the team's existing docs without moving them, every session starts briefed from it, and each section says what code it covers and when it was last verified.
+- The crew: crew-main (the main session), a tech lead, a product agent, one builder per part of the code, a reviewer, security, qa and devops, plus a read-only helper member for each large MCP server. Each has its own model, skills and limits, and no member judges its own work.
+- Skills: a playbook for every role, the team charter, and three levels of standards (general, the stack, the team's own).
+- The guard: code that runs before every file, shell and MCP action and blocks secrets, pushes to protected branches, destructive and deploy commands, changes to the crew's own files, and merges or approvals over MCP. It fails closed.
+- 20 commands, each as `/crew-<name>`: setup, update, study, onboard, coach, standup, why, prep, learn, verify, spec, build, review, secure, remediate, list, help, guard, audit and uninstall.
+- It keeps to itself. Everything the crew adds is in a place with "crew" in the name, and every crew member's name starts with `crew-`. The one file of the project's own that setup edits is `.claude/settings.json`, for its hooks. `CLAUDE.md` and `.gitignore` are never touched.
+- `/crew-uninstall` removes exactly what setup added, after showing a plan, and puts `.claude/settings.json` back as it was. The brain stays.
+- Stack packs for Java (Maven, Gradle), Node, Python, Go and Terraform. A repo no pack knows still gets a builder, set up from a few questions.
+- An audit log of what each crew member read, changed and ran, and what was blocked.
+- Upgrades refresh the crew's agents, skills and scripts, and never touch the brain, the guard rules or the team's notes.

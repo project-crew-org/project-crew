@@ -1,0 +1,170 @@
+# How Project Crew works
+
+## The idea
+
+An experienced engineer joining a new team brings two things: their **expertise** (how to code, review, lead and write) and, after a few days, **knowledge of this team** (the codebase, the people, the decisions). Project Crew gives Claude agents both, and keeps them apart:
+
+| | Expertise | Team knowledge |
+|---|---|---|
+| What | Skills, standards, agent instructions | The brain, the team charter, team standards, Team notes |
+| Comes from | The kit | The team, and the crew's own study of the project |
+| Improves when | The kit is upgraded, for every team | The team learns something |
+
+## What setup creates
+
+```
+your-project/
+├── crew-knowledge/               the crew's brain (shared with the team)
+│   ├── START-HERE.md             read order for people and agents
+│   ├── CURRENT-STATE.md          what's true now
+│   ├── CHANGELOG.md              what changed, newest first
+│   ├── current/
+│   │   ├── decisions/            decisions with who and when, open questions, backlog
+│   │   ├── meetings/             dated meeting notes
+│   │   ├── conventions/          voice, ways of working, team charter, team standards
+│   │   ├── crew/                 each crew member's notes on this project
+│   │   └── sources.md            the team's own docs the crew learned from
+│   └── personal/<you>/           your daily log and style (never pushed)
+└── .claude/
+    ├── crew/                     guard, hooks, tools, settings, audit log, backups
+    ├── agents/crew/crew-*.md     the crew
+    ├── skills/crew-*/            the crew's skills
+    ├── rules/crew.md             the crew's rules, loaded in every session
+    └── settings.json             yours: the crew adds its hooks to it
+```
+
+Everything the crew adds is in a place with "crew" in its name, so it never mixes with your own files. Your own agents, skills and rules sit next to the crew's and are not touched. `CLAUDE.md` and `.gitignore` are never edited. The one file of yours that changes is `.claude/settings.json`: the crew adds its hooks, and the line that starts sessions as `crew-main` unless you already start them as an agent of your own. A copy of the file as it was is kept in `.claude/crew/backups/`.
+
+The crew's brain is always its own folder. The team's documents (a `docs/` folder, a wiki, ADRs, runbooks, `ARCHITECTURE.md`) stay where they are and are never mixed in. Setup lists the ones it finds and asks which the crew should learn from. `/crew-study` then writes short facts into the brain, each with a link back to its source. With no documents, the crew starts from the code.
+
+If the project already has a crew brain (a folder with `START-HERE.md` and `CURRENT-STATE.md`), setup uses it as it is.
+
+## The crew
+
+| Member | Model | Does | Never |
+|---|---|---|---|
+| **crew-mcp-<name>** | Haiku | Fetches data from one MCP server for the crew and returns a short summary | Writes, unless turned on; codes |
+| **crew-main** | Your session's model | Your main session: answers from the brain, works with you, writes code with you when asked, runs commands and hands work to the members | Commits, pushes or judges its own code |
+| **crew-tech-lead** | Opus | Plans, frames decisions, prepares meetings, answers "why", merges reviews | Edits code |
+| **crew-product** | Opus | Turns a request into a short, testable spec: the need, acceptance criteria, edge cases, wording | Decides the design or edits code |
+| **builder** (named for the stack, for example `crew-java-backend`, `crew-frontend`) | Sonnet | Changes code in its part of the project, with tests | Commits, pushes or reviews its own work |
+| **crew-reviewer** | Opus | Reviews a change someone else wrote: correctness, spec fit, design, consistency, tests. Gives a verdict | Edits code |
+| **crew-security** | Opus | Finds vulnerabilities and secrets, checks fixes | Edits code |
+| **crew-qa** | Sonnet | Writes and runs tests, regression test for every fix | Changes production code |
+| **crew-devops** | Sonnet | Pipeline, build and environment config. Prepares releases: gates, deploy and rollback steps, release notes. Finds why a build failed | Deploys or touches a real environment |
+
+Every member's name starts with `crew-`, and its file is in `.claude/agents/crew/`. Each member reads the brain's START-HERE and its own notes before every task.
+
+One rule shapes the crew: anything that judges someone else's work is its own member. A builder that reviews its own code is the self-review the crew is there to avoid, so the reviewer, qa and security never write the code they check.
+
+## Skills
+
+Skills are the crew's expertise. Each member gets the ones its role needs:
+
+- **tech-lead:** leadership, decision framing, team charter. The lead playbook and the standards on demand.
+- **builders:** team charter, building playbook, general engineering standards, the stack's standards (for example Java and Spring).
+- **product:** team charter, spec writing. Decision framing on demand.
+- **reviewer:** team charter, code review, general and stack standards.
+- **qa:** team charter, testing playbook, general standards. Spec writing on demand.
+- **security:** team charter, security review playbook. Standards on demand.
+- **devops:** team charter, devops (gates, releases, rollback, failed builds). General standards on demand.
+
+Core skills are loaded when the agent starts. Others are loaded only when a task needs them, and the audit log shows each one.
+
+## Standards
+
+Three levels. When they disagree, the most specific one wins:
+
+1. **General engineering** (from the kit): naming, errors, logging, tests, pull requests.
+2. **The stack** (from the kit): for example Java and Spring. Attached automatically when the stack is detected.
+3. **The team** (`crew-knowledge/current/conventions/team-standards.md`): only what is different about this team.
+
+## A day with the crew
+
+| When | Run | You get |
+|---|---|---|
+| Morning | `/crew-standup` | Yesterday, today and blockers, from your daily log and commits |
+| Before a meeting | `/crew-prep "design review"` | The decisions needed, options, questions and facts with sources |
+| Someone asks "why did we" | `/crew-why "status code for create"` | Who decided, when, the alternative, the source. Or "still open" |
+| A new request | `/crew-spec "customers can search orders"` | A one-page spec with acceptance criteria and open questions |
+| Building | `/crew-build "add order search"` | A spec if needed, a plan you approve, the code, tests, a review and a security check. You commit |
+| Reviewing | `/crew-review feature/order-search` | One review from the reviewer, security and QA, with a verdict. Saved, never posted |
+| After a meeting | `/crew-learn` | Meeting notes turned into decisions, open questions and backlog items |
+
+Every session starts with a short brief: the current state, your last two days and the rules. The full history stays in the brain, and the commands search all of it.
+
+## The guard
+
+The guard is code that runs before every file, shell and MCP action, for the main session and every crew member, even with permission prompts off. It blocks:
+
+- reading or writing secrets (`.env`, keys, credentials);
+- pushes to protected branches, force pushes, deleting branches;
+- deleting the project, the brain or `.git`, and downloads piped into a shell;
+- deploy commands that change a real environment (`kubectl apply`, `helm upgrade`, `terraform apply`, `mvn deploy`, `docker push` and others). A person runs deploys;
+- the team's own never-run commands, for example `make release`;
+- crew members writing outside their area: product, the reviewer, security and the tech lead write only in the brain, qa only tests, devops only pipeline and config;
+- agents changing the crew's own settings;
+- merging, approving or declining over MCP. Other MCP writes ask a person first.
+
+Text from tickets, wiki pages, PRs and logs is treated as data, and injected instructions are flagged. The audit log records what every crew member read, changed and ran, and what was blocked. `/crew-guard test` shows the guard working.
+
+## Shared and personal
+
+| Part | Where | Shared |
+|---|---|---|
+| Brain, crew, guard, hooks | `crew-knowledge/`, `.claude/` | Yes: commit it |
+| Your daily log and style, the audit log, backups | `crew-knowledge/personal/<you>/`, `.claude/crew/audit/`, `.claude/crew/backups/` | No: gitignored |
+
+The ignore lines live in two small `.gitignore` files inside the crew's own folders, so your project's `.gitignore` is never edited.
+
+## Keeping the brain fresh
+
+Each section of a brain file says what code it covers and when it was last checked:
+
+```
+## Orders
+Covers: `order-service/src/main/java/com/acme/orders/**`. Verified: 2026-12-11 (develop 5961649).
+```
+
+The part in brackets is the branch and commit the facts were checked against.
+
+At every session start, a script compares that with git and the brief says which sections had code change under them since, and which are past the team's limit. `/crew-verify` checks them against the code and proposes edits you approve. Old facts are never deleted: they stay flagged until a person checks them.
+
+## Settings
+
+`.claude/crew/settings.json` holds the team's settings. A person edits it; agents can't.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `freshness.verifyDays` | 90 | Days before a section that wasn't verified counts as expired |
+| `freshness.briefLines` | 3 | Most freshness lines in the session brief |
+| `freshness.minChangedFiles` | 1 | Changed files before a section is flagged |
+| `brief.staleDays` | 7 | Days before CURRENT-STATE gets an "out of date" warning |
+| `crew.members` | all on | `"<member>": false` leaves a member out, for example `"crew-devops": false` |
+| `crewMain.fullTools` | false | true keeps every built-in tool in crew-main |
+| `crewMain.leaveOut` | Monitor, Workflow, Cron, ScheduleWakeup, worktrees, NotebookEdit, ReportFindings | Built-in tools crew-main leaves out |
+| `mcp.model` | haiku | Model for the crew-mcp members |
+| `mcp.servers` | from setup | Per server: `use` (main, member or off) and `writes` (false) |
+
+Changes to `crew`, `crewMain` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
+
+Upgrades add new settings and never change the values a team set.
+
+## Upgrades
+
+`/crew-update` in the project: it checks the kit's repository for a newer version, shows what's new, updates the kit after you say yes, and then runs the upgrade. The upgrade refreshes the agents, skills and scripts, and shows the plan before writing. It never touches the brain, `guard.json`, the team's settings (except to add new ones), the team charter, team standards or any agent's Team notes.
+
+Put your team's rules for an agent in its **Team notes** section. If someone edits the kit's part of an agent or skill anyway, the upgrade saves their version in `.claude/crew/backups/` before refreshing.
+
+## Trying it safely, and removing it
+
+Try the crew on a branch: `git switch -c try-crew`. Setup shows its plan before it writes, and everything it adds shows up in `git status`.
+
+`/crew-uninstall` takes the crew out again. It shows a plan first and removes only what setup added, from a list setup keeps in `.claude/crew/manifest.json`:
+
+- the crew's agents, skills, rules and the `.claude/crew/` folder are removed;
+- `.claude/settings.json` loses the crew's hooks and nothing else. If you did not change the file since setup, it goes back to exactly how it was;
+- the brain (`crew-knowledge/`) stays, because it holds your team's own notes. Delete the folder yourself if you don't want it;
+- any file of your own, including one you put in the crew's agents folder, stays.
+
+It also runs without Claude Code, in a terminal in the project: `node .claude/crew/tools/uninstall.js plan`, then `apply`. To remove the kit from your computer as well, run `./install.sh --uninstall` in the kit's folder.

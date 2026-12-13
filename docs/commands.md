@@ -1,0 +1,59 @@
+# Commands
+
+Type `/crew-` to see every command with what it does. Each one also works as `/crew <command>`, for example `/crew-why` or `/crew why`. Run `/crew` on its own for the list. Nothing is pushed, posted, merged or committed by any command: that stays with you.
+
+## Getting started
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-setup` | `/crew-setup` | Reads the repo, picks the recommended defaults, shows the write plan with what it chose and where to change each, and builds the brain, crew and guard after you approve. `--ask` lets you choose up front. In a project that already has a crew, it adds only your personal layer |
+| `/crew-update` | `/crew-update` | Checks for a newer kit, shows what's new, updates the kit after you say yes, then offers the upgrade plan for this project |
+| `/crew-setup --upgrade` | `/crew-setup --upgrade` | Refreshes the crew to the installed kit version. Shows the plan first. Never touches the brain or the team's files |
+| `/crew-study` | `/crew-study`, `/crew-study qa --refresh` | The crew's first days: each member studies the project for its role and writes notes in `crew-knowledge/current/crew/`. Brings back questions for the team |
+| `/crew-onboard` | `/crew-onboard backend` | A one-page start guide for a new person: what the project is, what to read, how to run it, who to ask, good first tasks |
+
+## Removing it
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-uninstall` | `/crew-uninstall` | Shows what it will remove, then takes out exactly what setup added: the crew's agents, skills, rules, hooks and its `.claude/crew/` folder. The brain and your own files stay. Also runs without Claude Code: `node .claude/crew/tools/uninstall.js plan`, then `apply` |
+
+## Every day
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-standup` | `/crew-standup`, `/crew-standup yesterday` | Yesterday, today and blockers from your daily log and commits, in your voice. Offers to add today's plan to your log |
+| `/crew-why` | `/crew-why "order status code"` | Who decided it, when, the alternative and the source. Says "still open" or "not recorded" when that's the truth |
+| `/crew-prep` | `/crew-prep "design review"` | Meeting prep: the decisions needed with options and a recommendation, questions to raise, facts with sources. Saved in `crew-knowledge/current/meetings/` |
+| `/crew-verify` | `/crew-verify`, `/crew-verify "Orders"`, `/crew-verify all` | Checks the brain against the code: sections whose code changed since they were verified, expired facts, and sections not marked yet. Proposes edits claim by claim with `path:line`. You approve; nothing is deleted |
+| `/crew-learn` | `/crew-learn`, `/crew-learn "standups have no ticket numbers"` | Turns meeting notes into decisions, open questions and backlog items. Asks before changing CURRENT-STATE. Also records corrections |
+
+## Changing code
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-spec` | `/crew-spec "customers can search orders" ABC-123` | The product agent turns a request into a short spec: the need, acceptance criteria, edge cases, wording, out of scope, open questions. You approve it. Saved in `crew-knowledge/current/work/tasks/` |
+| `/crew-build` | `/crew-build "add order search" ABC-123` | Product writes a spec if the task needs one, the tech lead plans, you approve, a builder writes it, qa tests it, the reviewer and security check it (at most 2 fix rounds). Ends with a proposed commit message. You commit |
+| `/crew-review` | `/crew-review feature/order-search`, `/crew-review 42` | The reviewer, security and qa review in parallel, the tech lead merges it into one review with a verdict. Saved in `crew-knowledge/current/work/prs/`, never posted |
+
+## Leading people
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-coach` | `/crew-coach "prepare a one-to-one with someone who missed two deadlines"` | Coaching for a person who leads people: a plan, a script, an agenda or a decision you can use in the next hour. Private: nothing about a person is saved to the project, and notes are kept only if you ask, in your own gitignored folder |
+
+## Security
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-secure` | `/crew-secure`, `/crew-secure src/orders` | Secret scan, dependency check and a security review. Each finding has a file and line, and a fix |
+| `/crew-remediate` | `/crew-remediate SEC-2` | Fixes one finding on a branch, with a test that fails before the fix and passes after. You approve the plan and commit |
+
+## Checking the crew
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-list` | `/crew-list` | Each crew member: role, model, skills, what it may change, Team notes and when it last studied the project |
+| `/crew-help` | `/crew-help`, `/crew-help "I have a design review tomorrow"` | The commands by what you want to do, or the right command for a goal in plain words |
+| `/crew-guard` | `/crew-guard`, `/crew-guard test` | What the guard blocks and the last blocks. `test` runs every rule and shows the result. Nothing runs for real |
+| `/crew-audit` | `/crew-audit today`, `/crew-audit --agent qa` | What each crew member read, changed, ran and loaded, and what was blocked |

@@ -1,0 +1,50 @@
+# Project Crew
+
+A coding agent starts every session knowing only the code. A good engineer starts the day knowing the project, the decisions, the team and the craft. Project Crew closes that gap.
+
+One command, `/crew-setup`, gives any repo:
+
+- **A brain:** the project's current state, decisions, meetings and your daily log, in its own `crew-knowledge/` folder. It can learn from the team's existing docs without moving them. Every session starts briefed from it.
+- **A crew:** a main agent your sessions start as, a tech lead, a product agent, a builder for each part of the code, a code reviewer, a security reviewer, a QA engineer and a DevOps engineer. Each has its own skills, model and limits, and none of them judges its own work.
+- **A guard:** code that runs before every action and blocks the risky ones, like reading secrets or pushing to a protected branch.
+
+The crew prepares, builds and reviews. People decide.
+
+## Start here (10 minutes)
+
+1. **Install the kit, once.** Clone this repo to a folder you keep (the install links to it), then run the installer. You need Node.js 18 or newer and Git 2.29 or newer.
+
+   ```bash
+   git clone https://github.com/project-crew-kit/project-crew.git
+   cd project-crew
+   ./install.sh
+   ```
+2. **Set up your project.** Open a Claude session in the project and run `/crew-setup`. It reads the repo, picks the recommended defaults, shows exactly what it will write and where to change each choice later, and writes nothing until you say yes.
+3. **Start a new session.** The crew loads when a session starts.
+4. **Let the crew learn the project.** Run `/crew-study`. Each crew member studies the code for its role, like a new hire in their first days.
+5. **Use it.** Type `/crew-` to see every command, or ask `/crew-help` what to run. Try `/crew-why <a decision>`, `/crew-review <your branch>` or `/crew-standup`. `/crew-list` shows your crew.
+
+Teammates install the kit and run `/crew-setup` in the same project. It sees the crew is there and only adds their personal layer.
+
+## Safe to try
+
+- **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
+- **One file of yours changes.** `.claude/settings.json` gets the crew's hooks, and a copy of the file as it was is kept.
+- **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `./install.sh --uninstall` removes the kit from your computer.
+
+## Read more
+
+| Doc | For |
+|---|---|
+| [docs/guide.md](docs/guide.md) | How it works: the brain, the crew, skills, standards, the guard, upgrades |
+| [docs/commands.md](docs/commands.md) | Every command, with an example |
+| [docs/faq.md](docs/faq.md) | Common questions |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+
+## Upgrade
+
+Run `/crew-update` in a project. It checks for a newer kit, shows what's new, updates it, and upgrades the project's crew after you approve. The crew's skills and agents get better; your brain and your team's notes are never touched. The session brief tells you when a newer kit is installed.
+
+## Contributing
+
+Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack or a skill, see [skill/packs/README.md](skill/packs/README.md) and [skill/crew-skills/README.md](skill/crew-skills/README.md).

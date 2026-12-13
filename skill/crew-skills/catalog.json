@@ -1,0 +1,102 @@
+{
+  "notes": "Skills setup attaches to crew members. roles maps a role (crew-main, tech-lead, product, builder, reviewer, security, qa, devops, or * for all) to how it loads: preload (in the agent's context from the start; keep it short) or on-demand (loaded with the Skill tool when needed). packs limits a skill to builders on those stacks; other roles get it when some builder on the crew has one of them. playbook marks a role's own method: it is always preloaded for that role and may be up to 170 lines; other preloaded skills stay at 120. For crew-main, the main session, preloaded skills are written into its agent file, because the skills list doesn't preload for a session's own agent.",
+  "skills": {
+    "crew-team-charter": {
+      "roles": {
+        "*": "preload"
+      }
+    },
+    "crew-leadership": {
+      "roles": {
+        "tech-lead": "preload",
+        "crew-main": "preload"
+      }
+    },
+    "crew-decision-framing": {
+      "roles": {
+        "tech-lead": "preload",
+        "product": "on-demand",
+        "crew-main": "preload"
+      }
+    },
+    "crew-standards-general": {
+      "roles": {
+        "builder": "preload",
+        "qa": "preload",
+        "tech-lead": "on-demand",
+        "security": "on-demand",
+        "reviewer": "preload",
+        "devops": "on-demand",
+        "crew-main": "preload"
+      }
+    },
+    "crew-standards-java": {
+      "roles": {
+        "builder": "preload",
+        "tech-lead": "on-demand",
+        "security": "on-demand",
+        "qa": "on-demand",
+        "reviewer": "preload",
+        "crew-main": "preload"
+      },
+      "packs": [
+        "java-maven",
+        "java-gradle"
+      ]
+    },
+    "crew-spec-writing": {
+      "roles": {
+        "product": "preload",
+        "tech-lead": "on-demand",
+        "qa": "on-demand"
+      },
+      "playbook": true
+    },
+    "crew-code-review": {
+      "roles": {
+        "reviewer": "preload",
+        "tech-lead": "on-demand"
+      },
+      "playbook": true
+    },
+    "crew-devops": {
+      "roles": {
+        "devops": "preload",
+        "tech-lead": "on-demand"
+      },
+      "playbook": true
+    },
+    "crew-lead-playbook": {
+      "roles": {
+        "tech-lead": "preload"
+      },
+      "playbook": true
+    },
+    "crew-building": {
+      "roles": {
+        "builder": "preload",
+        "crew-main": "on-demand"
+      },
+      "playbook": true
+    },
+    "crew-qa-testing": {
+      "roles": {
+        "qa": "preload"
+      },
+      "playbook": true
+    },
+    "crew-security-review": {
+      "roles": {
+        "security": "preload",
+        "reviewer": "on-demand"
+      },
+      "playbook": true
+    },
+    "crew-main-playbook": {
+      "roles": {
+        "crew-main": "preload"
+      },
+      "playbook": true
+    }
+  }
+}

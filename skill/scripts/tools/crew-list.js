@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Lists the crew of this project: each member's role, model, skills, what it may change,
+// its Team notes and its study notes. Reads the files; changes nothing.
+// Usage: node crew-list.js [--project DIR] [--json]
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const C = require("../lib/common");
+
+function read(file) { try { return fs.readFileSync(file, "utf8"); } catch (e) { return null; } }
+
+function frontmatter(text) {
+  const m = (text || "").match(/^---\n([\s\S]*?)\n---\n/);
+  const out = { skills: [] };
+  if (!m) return out;
+  let inSkills = false;
+  for (const line of m[1].split("\n")) {
+    const kv = line.match(/^([\w-]+):\s*(.*)$/);
+    if (kv) {
+      inSkills = kv[1] === "skills" && !kv[2];
+      if (!inSkills) out[kv[1]] = kv[2].replace(/^"(.*)"$/, "$1");
+      continue;
+    }
+    const item = line.match(/^\s+-\s+(\S+)/);
+    if (inSkills && item) out.skills.push(item[1]);
+  }
+  return out;
+}
+
+function onDemandSkills(text) {
+  const section = ((text || "").match(/## Skills\n\n([\s\S]*?)\n\n/) || [])[1] || "";
+  return (section.match(/^- `([\w-]+)` \(load it with the Skill tool/gm) || []).map((l) => l.match(/`([\w-]+)`/)[1]);
+}
+
+function teamNotes(text) {
+  const m = (text || "").match(/<!-- crew:team-begin[^>]*-->\n?([\s\S]*?)<!-- crew:team-end -->/);
+  if (!m) return "no section";
+  const body = m[1].trim();
+  if (!body || body === "None yet.") return "none yet";
+  return `${body.split("\n").filter((l) => l.trim()).length} line(s)`;
+}
+
+function list(project) {
+  const cfg = C.loadConfig(project);
+  const guard = C.readJson(path.join(C.crewDir(project), "guard.json"), {});
+  const version = (read(path.join(C.crewDir(project), "VERSION")) || "").trim() || "unknown";
+  const brain = cfg.brainDir || C.DEFAULT_BRAIN_DIR;
+  const names = cfg.roster && cfg.roster.length ? cfg.roster.map((r) => (typeof r === "string" ? r : r.name)) : [];
+  const members = names.map((name) => {
+    const file = path.join(project, ".claude", "agents", "crew", `${name}.md`);
+    const text = read(file);
+    const fm = frontmatter(text);
+    const notesFile = path.join(project, brain, "current", "crew", `${name}.md`);
+    let studied = null;
+    try { studied = C.today(fs.statSync(notesFile).mtime); } catch (e) { studied = null; }
+    const rule = (guard.agentRules || {})[name];
+    return {
+      name,
+      found: text !== null,
+      role: (fm.description || "").split(/[.(]/)[0].replace(/ for .*$/, "").trim(),
+      model: fm.model || "default",
+      preloaded: fm.skills,
+      onDemand: onDemandSkills(text),
+      mayChange: rule && rule.writeOnly ? `only ${rule.writeOnly.map((p) => p.split("{{brainDir}}").join(brain)).slice(0, 3).join(", ")}${rule.writeOnly.length > 3 ? ` and ${rule.writeOnly.length - 3} more` : ""}` : "code in its area",
+      teamNotes: teamNotes(text),
+      studied,
+    };
+  });
+  return { project: cfg.projectName || path.basename(project), version, kitVersion: installedKitVersion(), brain, members };
+}
+
+function render(r) {
+  if (!r.members.length) return "Project Crew isn't set up here yet. Run /crew-setup first.";
+  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/)`, ""];
+  for (const m of r.members) {
+    if (!m.found) { lines.push(`${m.name}: agent file missing in .claude/agents/crew/`, ""); continue; }
+    lines.push(`${m.name}  ${m.role}, ${m.model}`);
+    lines.push(`  Skills: ${m.preloaded.join(", ") || "none"}${m.onDemand.length ? `; on demand: ${m.onDemand.join(", ")}` : ""}`);
+    lines.push(`  May change: ${m.mayChange}`);
+    lines.push(`  Team notes: ${m.teamNotes}. Study notes: ${m.studied ? `updated ${m.studied}` : "not yet"}`);
+    lines.push("");
+  }
+  const hints = [];
+  const unstudied = r.members.filter((m) => m.found && !m.studied).map((m) => m.name);
+  if (unstudied.length) hints.push(`No study notes yet for ${unstudied.join(", ")}. Run: /crew-study ${unstudied.join(" ")}`);
+  if (r.kitVersion && r.version !== "unknown" && newer(r.kitVersion, r.version)) hints.push(`A newer kit is installed (${r.kitVersion}). Run: /crew-setup --upgrade`);
+  return (lines.join("\n").trimEnd() + (hints.length ? "\n\n" + hints.join("\n") : "")).trimEnd();
+}
+
+function newer(a, b) {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
+
+// The installed kit's version: next to this script when it runs from the kit, else the usual install path.
+function installedKitVersion() {
+  for (const f of [process.env.CREW_KIT_VERSION_FILE, path.resolve(__dirname, "..", "..", "VERSION"), path.join(process.env.HOME || "", ".claude", "skills", "crew", "VERSION")]) {
+    const v = f && (read(f) || "").trim();
+    if (v && /^\d+\.\d+/.test(v)) return v;
+  }
+  return null;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const pi = args.indexOf("--project");
+  const project = path.resolve(pi >= 0 ? args[pi + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  const r = list(project);
+  console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : render(r));
+}
+
+if (require.main === module) main();
+
+module.exports = { list, render, frontmatter };
