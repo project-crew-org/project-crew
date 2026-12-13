@@ -106,6 +106,16 @@ check("adopt: unrelated agents untouched", read(adopt, ".claude/agents/pr-review
 r = run("apply", adopt, adoptSpec);
 check("adopt: re-run adds nothing twice", read(adopt, "knowledge/CHANGELOG.md").split("Brain adopted").length === 2 && /Nothing to change/.test(r.out), r.out);
 
+// ---------- a person's id is short, and stays the same once they are on the crew
+const ids = tmp("crew-ids-");
+r = run("apply", ids, Object.assign({}, baseSpec, { me: { id: "priya.shah.42", name: "Priya Shah" } }));
+check("an id that is the start of an email becomes the first name", JSON.parse(read(ids, ".claude/crew/state/me.json")).id === "priya" && Boolean(read(ids, "knowledge/personal/priya/daily.md")) && !fs.existsSync(path.join(ids, "knowledge/personal/priya.shah.42")), read(ids, ".claude/crew/state/me.json"));
+const named = tmp("crew-named-");
+r = run("apply", named, Object.assign({}, baseSpec, { me: { name: "Priya Shah" } }));
+check("with only a name, the id is the first name in lower case", JSON.parse(read(named, ".claude/crew/state/me.json")).id === "priya", r.out);
+r = run("apply", ids, Object.assign({}, baseSpec, { me: { id: "someone-else", name: "Priya Shah" } }));
+check("a person already on the crew keeps the id they have", JSON.parse(read(ids, ".claude/crew/state/me.json")).id === "priya" && !fs.existsSync(path.join(ids, "knowledge/personal/someone")), r.out);
+
 // ---------- a teammate joins
 const joinSpec = Object.assign({}, baseSpec, { me: { id: "PRIYA", name: "Priya" } });
 r = run("join", fresh, joinSpec);

@@ -36,14 +36,14 @@ Setup asks nothing but the final "Apply?". Choose every value yourself, the way 
 | Protect line | Secrets, personal data in logs, contract files (the OpenAPI specs found) | the security member's Team notes |
 | Sources | Every `docSources` entry that looks current (changed in the last year, or holds decisions or runbooks) | `<brainDir>/current/sources.md` |
 | Main session | crew-main | `.claude/settings.json` (remove `"agent"`) |
-| MCP servers | More than 10 tools: `member` (a `crew-mcp-<name>` helper on Haiku); 10 or fewer: `main`; writes off. Count each server's tools from your own `mcp__<server>__...` tools; a server you can't count is `member` | `.claude/crew/settings.json` (`mcp.servers`), then `/crew-setup --upgrade` |
+| MCP servers | Only the project's own servers: the ones in its `.mcp.json` (`mcpServers` from detection). For each: more than 10 tools: `member` (a `crew-mcp-<name>` helper on Haiku); 10 or fewer: `main`; writes off. Count a server's tools from your own `mcp__<server>__...` tools; a server you can't count is `member`. Servers that come from the person's own account or their own Claude settings are personal: leave them out of the spec and don't mention them in the plan. They stay available in the main session, and nothing about them is written into the project | `.claude/crew/settings.json` (`mcp.servers`), then `/crew-setup --upgrade` |
 | Crew home | `workspace` when the code is in a subfolder repo, `repo` when the project is a single repo | run setup again with `--ask` |
 | Builder commands | From the stack pack, the README and the CI file. Leave out what you can't tell; the builder says so and asks when it needs one | the builder's Team notes |
 | Never-run commands | `blockedCommands` from detection. Deploy commands are blocked for every agent anyway | `.claude/crew/guard.json` |
 | Who decides what | From `CLAUDE.md`, `team.md` or the README; otherwise the charter's default (the owner of an area decides inside it) | `<brainDir>/current/conventions/team-charter.md` |
-| Person | `git config user.name` and `git config user.email` (the person's id is the part of the email before `@`, lowercased; their personal folder is named after it). Ask in one plain message only if git has neither | `.claude/crew/state/me.json` |
+| Person | `git config user.name` and `git config user.email` (the person's id is their first name in lower case, for example `priya`; their own folder in the brain is named after it. Use the start of the email only when git has no name. The script shortens whatever it is given to its first word). Ask in one plain message only if git has neither | `.claude/crew/state/me.json` |
 
-**With `--ask`** (for a team that wants to choose up front): ask with AskUserQuestion, pre-filled with the defaults above marked "(Recommended)": the domain line; the crew (full, or without product and devops; reviewer, security and qa are never dropped); what the guard protects (multiSelect); the sources (multiSelect); the main session; for each MCP server, member, main or off; and the crew home. Then, in one plain message, only the builder commands and never-run commands you couldn't find.
+**With `--ask`** (for a team that wants to choose up front): ask with AskUserQuestion, pre-filled with the defaults above marked "(Recommended)": the domain line; the crew (full, or without product and devops; reviewer, security and qa are never dropped); what the guard protects (multiSelect); the sources (multiSelect); the main session; for each of the project's MCP servers, member, main or off; whether to add any other server the whole team has by name (put those names in `mcpChosen`); and the crew home. Then, in one plain message, only the builder commands and never-run commands you couldn't find.
 
 ## 4. Write the spec
 
@@ -73,7 +73,8 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 | `overview`, `runCommands`, `glossary` | Short drafts from the README (used only when the brain is new) |
 | `ticketPrefix` | The ticket key prefix if you saw one, for example `ABC` (optional) |
 | `me` | `{ "id": "<id>", "name": "<name>" }` from step 3 |
-| `mcp` | `{ "<server>": "member" \| "main" \| "off" }` from step 3 |
+| `mcp` | `{ "<server>": "member" \| "main" \| "off" }` from step 3, for the project's own servers only. The script ignores any server that is not in `.mcp.json` or in `mcpChosen` |
+| `mcpChosen` | Only with `--ask`: the names of servers the person chose to add that are not in `.mcp.json` (optional) |
 | `mainAgent` | `false` only if the team chose plain sessions with `--ask` |
 
 ## 5. Show the plan and get one approval
@@ -111,7 +112,7 @@ Write this summary the way `voice.md` says: answer first, plain sentences, no em
 ## Join
 
 For a teammate in a project that already has the crew.
-1. Take their name and id from `git config user.name` and `git config user.email` (the part before `@`). Ask in one plain message only if git has neither.
+1. Take their name from `git config user.name`; their id is their first name in lower case. Use the start of `git config user.email` only when git has no name. Ask in one plain message only if git has neither.
 2. Read `.claude/crew/config.json` for `brainDir`, and write a minimal spec: `{ "brainDir": "...", "projectName": "...", "me": { "id": "...", "name": "..." } }`.
 3. Run `crew-setup.js plan <spec> --project .` then `crew-setup.js join <spec> --project .` (no approval needed: it only creates their own gitignored files).
 4. Tell them: "You're on the crew. Start a new session, then try /crew-standup."
@@ -120,5 +121,5 @@ For a teammate in a project that already has the crew.
 
 An upgrade asks nothing but the final "Apply?", like setup:
 - **New crew members:** add every role the kit has that `setupSpec.roster` doesn't (compare with `crew-main`, `product`, `reviewer` and `devops`), in the order of `suggestedRoster`, as `{ "name": "crew-<role>", "template": "<role>" }`. A member the team switched off in `.claude/crew/settings.json` (`crew.members`) stays off: the script leaves it out.
-- **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json` or in your own tools, the `mcp__<server>__...` prefixes, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
+- **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json`, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
 - In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then ask "Apply this upgrade?" (Apply, Cancel).

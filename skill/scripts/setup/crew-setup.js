@@ -33,6 +33,14 @@ const BRAIN_IGNORE = "# Project Crew: each person's own files, never pushed\nper
 const CREW_IGNORE = "# Project Crew: local files, never pushed\naudit/\nstate/\nbackups/\n";
 const FIXED_TEMPLATES = ["crew-main", "crew-mcp"];
 
+// A person's id names their own folder in the brain. It is short: the first word of what setup was given,
+// in lower case ("Priya Shah" and "priya.shah.42" both give "priya").
+function shortId(value) {
+  const text = String(value || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const m = text.match(/[\p{L}\p{N}]+/u);
+  return m ? m[0] : "";
+}
+
 // Every crew member's name starts with "crew-", so anyone can see which agents are the crew's.
 function crewName(name) {
   return String(name).startsWith("crew-") ? String(name) : `crew-${name}`;
@@ -275,8 +283,9 @@ function normaliseSpec(raw) {
   spec.codeRepos = spec.codeRepos || [];
   spec.protectedBranches = spec.protectedBranches || ["main", "master", "develop", "release/*"];
   // The person running setup: a short id (their personal folder is named after it) and a name.
-  if (!spec.me || !spec.me.id) throw new Error("spec.me.id is required (the person running setup)");
-  spec.me = { id: String(spec.me.id).toLowerCase(), name: spec.me.name };
+  const meId = shortId(spec.me && (spec.me.id || spec.me.name));
+  if (!meId) throw new Error("spec.me needs an id or a name (the person running setup)");
+  spec.me = { id: meId, name: spec.me.name };
   return spec;
 }
 
@@ -311,7 +320,7 @@ function planTeamSettings(actions, project, spec = {}) {
   const file = path.join(project, rel);
   const existing = read(file);
   const note = "Project Crew settings for this team. A person changes them; agents can't. Upgrades add new settings and never change these values.";
-  const answers = specMcp(spec);
+  const answers = specMcp(spec, project);
   if (existing === null) {
     const fresh = Object.assign({ notes: note }, JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)));
     fresh.mcp.servers = answers;
@@ -507,17 +516,28 @@ function teamSettings(project) {
   try { return C.mergeDefaults(C.DEFAULT_SETTINGS, JSON.parse(read(path.join(project, ".claude", "crew", "settings.json")) || "{}")); } catch (e) { return C.DEFAULT_SETTINGS; }
 }
 
+// The MCP servers the project itself declares, in its .mcp.json.
+function projectMcpServers(project) {
+  try { return Object.keys(JSON.parse(read(path.join(project, ".mcp.json")) || "{}").mcpServers || {}); } catch (e) { return []; }
+}
+
 // The setup's own MCP answers (from the spec), as { server: { use, writes } }.
-function specMcp(spec) {
+// Only the project's own servers count, plus any the person chose by name (spec.mcpChosen, from --ask).
+// A server that comes from one person's own account or settings never shapes the crew the team shares.
+function specMcp(spec, project) {
+  const allowed = new Set(projectMcpServers(project).concat(spec.mcpChosen || []));
   const out = {};
-  for (const [server, v] of Object.entries(spec.mcp || {})) out[server] = typeof v === "string" ? { use: v, writes: false } : Object.assign({ writes: false }, v);
+  for (const [server, v] of Object.entries(spec.mcp || {})) {
+    if (!allowed.has(server)) continue;
+    out[server] = typeof v === "string" ? { use: v, writes: false } : Object.assign({ writes: false }, v);
+  }
   return out;
 }
 
 function mcpServers(project, spec) {
   let team = {};
   try { team = (JSON.parse(read(path.join(project, ".claude", "crew", "settings.json")) || "{}").mcp || {}).servers || {}; } catch (e) { team = {}; }
-  const out = specMcp(spec);
+  const out = specMcp(spec, project);
   for (const [server, v] of Object.entries(team)) out[server] = Object.assign({ writes: false }, out[server], v);
   return out;
 }
@@ -561,6 +581,15 @@ function storedSpec(spec) {
 
 function buildPlan(project, spec, mode) {
   const actions = [];
+  // Someone who is already on this crew keeps the id they have, so their daily log stays where it is.
+  // (A different person setting up in the same folder gets their own.)
+  const known = C.readJson(path.join(project, ".claude", "crew", "state", "me.json"), {});
+  if (known.id && (!spec.me.name || !known.name || known.name === spec.me.name)) spec.me = { id: String(known.id), name: spec.me.name || known.name };
+  // A server from one person's own account is dropped here, so its name is written nowhere in the project.
+  if (spec.mcp) {
+    const allowed = new Set(projectMcpServers(project).concat(spec.mcpChosen || []));
+    spec.mcp = Object.fromEntries(Object.entries(spec.mcp).filter(([server]) => allowed.has(server)));
+  }
   if (mode === "join") {
     if (!fs.existsSync(path.join(project, ".claude", "crew", "config.json"))) throw new Error("No crew here yet. Run setup (apply) first.");
     personalActions(actions, project, spec);
@@ -735,4 +764,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildPlan, mergedSettings, upsertBlock, fill, normaliseSpec, hash, attachSkills, skillsFor, crewName };
+module.exports = { buildPlan, mergedSettings, upsertBlock, fill, normaliseSpec, hash, attachSkills, skillsFor, crewName, shortId };

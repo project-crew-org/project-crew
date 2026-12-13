@@ -12,9 +12,10 @@ The crew prepares, builds and reviews. People decide.
 
 ## Start here (10 minutes)
 
-1. **Install the kit, once.** Clone this repo to a folder you keep (the install links to it), then run the installer. You need Node.js 18 or newer and Git 2.29 or newer.
+1. **Install the kit, once.** Clone this repo and run the installer. The commands below put it in your home folder, as `~/project-crew`. Any folder you keep will do, as long as it is not inside the project you want to use the crew on: the install links to it. You need Node.js 18 or newer and Git 2.29 or newer.
 
    ```bash
+   cd ~
    git clone https://github.com/project-crew-kit/project-crew.git
    cd project-crew
    ./install.sh

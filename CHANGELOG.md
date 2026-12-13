@@ -11,6 +11,7 @@ First release.
 - The guard: code that runs before every file, shell and MCP action and blocks secrets, pushes to protected branches, destructive and deploy commands, changes to the crew's own files, and merges or approvals over MCP. It fails closed.
 - 20 commands, each as `/crew-<name>`: setup, update, study, onboard, coach, standup, why, prep, learn, verify, spec, build, review, secure, remediate, list, help, guard, audit and uninstall.
 - It keeps to itself. Everything the crew adds is in a place with "crew" in the name, and every crew member's name starts with `crew-`. The one file of the project's own that setup edits is `.claude/settings.json`, for its hooks. `CLAUDE.md` and `.gitignore` are never touched.
+- Only the MCP servers a project declares in its `.mcp.json` shape the crew. A person's own connectors stay theirs and are written nowhere in the project.
 - `/crew-uninstall` removes exactly what setup added, after showing a plan, and puts `.claude/settings.json` back as it was. The brain stays.
 - Stack packs for Java (Maven, Gradle), Node, Python, Go and Terraform. A repo no pack knows still gets a builder, set up from a few questions.
 - An audit log of what each crew member read, changed and ran, and what was blocked.

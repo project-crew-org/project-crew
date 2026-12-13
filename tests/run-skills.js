@@ -124,8 +124,12 @@ check("the main session's background helpers don't show up as crew runs in the a
 const TRACKER = "tracker-mcp-server", WIKI = "wiki-mcp-server";
 const mcpP = project("mcp", [{ name: "crew-main", template: "crew-main" }].concat(JAVA_CREW));
 const mcpSpecFile = path.join(tmp, "mcp-spec.json");
-fs.writeFileSync(mcpSpecFile, JSON.stringify(Object.assign(JSON.parse(read(mcpSpecFile)), { mcp: { [TRACKER]: "member", notes: "main", [WIKI]: "off" } })));
+// The project declares three servers. The spec also names one from the person's own account, which must be left out.
+fs.writeFileSync(path.join(mcpP.root, ".mcp.json"), JSON.stringify({ mcpServers: { [TRACKER]: {}, notes: {}, [WIKI]: {} } }));
+fs.writeFileSync(mcpSpecFile, JSON.stringify(Object.assign(JSON.parse(read(mcpSpecFile)), { mcp: { [TRACKER]: "member", notes: "main", [WIKI]: "off", "my-own-mail": "member" } })));
 out = mcpP.apply();
+const mcpWritten = () => [".claude/crew/settings.json", ".claude/crew/config.json", ".claude/agents/crew/crew-main.md"].map((f) => read(path.join(mcpP.root, f)) || "").join("");
+check("a server from the person's own account is left out of the shared crew", !fs.existsSync(path.join(mcpP.root, ".claude/agents/crew/crew-mcp-my-own-mail.md")) && !/my-own-mail/.test(mcpWritten()), mcpWritten().match(/.{0,60}my-own-mail.{0,60}/) + out.stderr);
 const trackerFile = path.join(mcpP.root, ".claude/agents/crew/crew-mcp-tracker.md");
 const mainOf = () => fmOf(path.join(mcpP.root, ".claude/agents/crew/crew-main.md"));
 check("a helper member per MCP server: its whole server, Haiku, no skills, read only", new RegExp(`^tools: mcp__${TRACKER}$`, "m").test(fmOf(trackerFile)) && /^model: haiku$/m.test(fmOf(trackerFile)) && !/^skills:/m.test(fmOf(trackerFile)) && /Read only\./.test(read(trackerFile) || ""), (fmOf(trackerFile) || "missing") + out.stderr);
@@ -142,6 +146,11 @@ mcpSettings.mcp.servers[TRACKER] = { use: "member", writes: true };
 fs.writeFileSync(path.join(mcpP.root, ".claude/crew/settings.json"), JSON.stringify(mcpSettings, null, 2));
 mcpP.apply();
 check("writes turned on for a server: its member may make simple updates, the guard asks", /Can also make simple updates; the guard asks a person before each one\./.test(read(trackerFile) || ""), read(trackerFile));
+const chosen = project("mcp-chosen", [{ name: "crew-main", template: "crew-main" }].concat(JAVA_CREW));
+const chosenSpecFile = path.join(tmp, "mcp-chosen-spec.json");
+fs.writeFileSync(chosenSpecFile, JSON.stringify(Object.assign(JSON.parse(read(chosenSpecFile)), { mcp: { "team-wiki": "member" }, mcpChosen: ["team-wiki"] })));
+chosen.apply();
+check("a server the person chose by name is included, even without a .mcp.json", fs.existsSync(path.join(chosen.root, ".claude/agents/crew/crew-mcp-team-wiki.md")), "member missing");
 const setupMd = read(path.join(kit, "commands/setup.md"));
 check("an upgrade gives undecided MCP servers the default, and never changes decided ones", /MCP servers the team hasn't decided on yet/.test(setupMd.slice(setupMd.indexOf("**Upgrade**"))) && /Servers already in `settings.json` are never changed/.test(setupMd), "setup.md upgrade");
 check("the guard knows crew agent and skill files", JSON.stringify(JSON.parse(read(path.join(kit, "templates/guard.json"))).crewDefinitionPaths) === '[".claude/agents/**",".claude/skills/**",".claude/rules/crew.md"]', "template");

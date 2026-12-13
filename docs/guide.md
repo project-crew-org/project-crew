@@ -144,7 +144,7 @@ At every session start, a script compares that with git and the brief says which
 | `crewMain.fullTools` | false | true keeps every built-in tool in crew-main |
 | `crewMain.leaveOut` | Monitor, Workflow, Cron, ScheduleWakeup, worktrees, NotebookEdit, ReportFindings | Built-in tools crew-main leaves out |
 | `mcp.model` | haiku | Model for the crew-mcp members |
-| `mcp.servers` | from setup | Per server: `use` (main, member or off) and `writes` (false) |
+| `mcp.servers` | the project's own servers | Per server: `use` (main, member or off) and `writes` (false). Setup fills it from the project's `.mcp.json`. To include a server the whole team has but the project doesn't declare, add it here by name |
 
 Changes to `crew`, `crewMain` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
 
