@@ -128,7 +128,7 @@ function checkFileTool(tool, input, cwd, guard, project, agent) {
     if (agentRule && agentRule.writeOnly) {
       const abs = C.resolvePaths(target, cwd)[0];
       if (!C.matchAny(abs, agentRule.writeOnly, project)) {
-        return deny(`Blocked by crew guard: the ${agent} agent can only write to ${agentRule.writeOnly.slice(0, 3).join(", ")}. Ask ${builderText(guard)} to change code.`, "agent-scope");
+        return deny(`Blocked by crew guard: the ${agent} agent can only write to ${agentRule.writeOnly.slice(0, 3).join(", ")}. Ask ${builderText(guard)} to change code. For a throwaway file, such as a script to try something out, use ${guard.brainDir}/scratch/.`, "agent-scope");
       }
     }
   }
@@ -353,6 +353,52 @@ function matchesBlockedCommand(words, rule) {
   return i === want.length;
 }
 
+// git commands that only say something about a path (is it ignored, is it tracked, which commits touched it)
+// never show what is in the file, so naming a secret file there is fine. Anything that can print or search
+// the content (a patch, a pickaxe search, a line history) is not on this list.
+const GIT_SHOWS_CONTENT = /^(-p|-u|--patch|-c|--cc|-U\d*|--unified|--word-diff|--color-words|-S|-G|--pickaxe|-L)/;
+function gitNamesPathOnly(args) {
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (["check-ignore", "ls-files", "status"].includes(sub)) return true;
+  if (sub === "log" || sub === "rev-list") return !args.some((a) => GIT_SHOWS_CONTENT.test(a));
+  return false;
+}
+
+// "git tag" with no name only lists tags. It changes git state when it creates, moves, signs or deletes one.
+function gitTagWrites(rest) {
+  if (rest.some((a) => /^(-d|--delete|-a|--annotate|-s|--sign|-f|--force|-m|--message|-F|--file|-u|--local-user|-e|--edit)/.test(a))) return true;
+  if (rest.some((a) => /^(-l|--list|-n\d*|--contains|--no-contains|--merged|--no-merged|--points-at|--sort|--format|--column|-v|--verify)/.test(a))) return false;
+  return rest.some((a) => !a.startsWith("-"));
+}
+
+// The commands inside $( ... ) and backticks, wherever they are, double quotes included: the shell runs them all.
+// Nothing inside single quotes is run, so that is left alone.
+function substitutions(cmd) {
+  const out = [];
+  let quote = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote === "'") { if (c === "'") quote = null; continue; }
+    if (c === "\\") { i++; continue; }
+    if (c === "'" && quote === null) { quote = "'"; continue; }
+    if (c === '"') { quote = quote === '"' ? null : '"'; continue; }
+    if (c === "$" && cmd[i + 1] === "(" && cmd[i + 2] !== "(") {
+      let depth = 1;
+      let j = i + 2;
+      for (; j < cmd.length && depth > 0; j++) { if (cmd[j] === "(") depth++; else if (cmd[j] === ")") depth--; }
+      const inner = cmd.slice(i + 2, depth === 0 ? j - 1 : j);
+      out.push(inner, ...substitutions(inner));
+      i = j - 1;
+      continue;
+    }
+    if (c === "`") {
+      const j = cmd.indexOf("`", i + 1);
+      if (j > i) { const inner = cmd.slice(i + 1, j); out.push(inner, ...substitutions(inner)); i = j; }
+    }
+  }
+  return out;
+}
+
 function checkSegment(seg, cwd, guard, project, agent) {
   const words = stripWrappers(seg.words);
   const name = words.length ? path.basename(words[0]) : "";
@@ -388,7 +434,7 @@ function checkSegment(seg, cwd, guard, project, agent) {
     if (r.op !== "<" && isCrewDefinition(r.target, cwd, guard, project)) return crewDefinitionDecision(r.target, agent);
   }
 
-  if (name && !READ_ONLY_COMMANDS.has(name)) {
+  if (name && !READ_ONLY_COMMANDS.has(name) && !(name === "git" && gitNamesPathOnly(args))) {
     for (const w of args) {
       for (const cand of wordPathCandidates(w)) {
         if (isSecret(cand, cwd, guard, project)) {
@@ -424,7 +470,8 @@ function checkSegment(seg, cwd, guard, project, agent) {
 
   const agentRule = guard.agentRules[agent];
   if (agentRule && agentRule.writeOnly) {
-    const gitWrite = name === "git" && ["commit", "push", "merge", "rebase", "reset", "checkout", "switch", "cherry-pick", "revert", "tag"].includes(args.find((a) => !a.startsWith("-")));
+    const gitSub = name === "git" ? args.find((a) => !a.startsWith("-")) : null;
+    const gitWrite = Boolean(gitSub) && (["commit", "push", "merge", "rebase", "reset", "checkout", "switch", "cherry-pick", "revert"].includes(gitSub) || (gitSub === "tag" && gitTagWrites(args.slice(args.indexOf(gitSub) + 1))));
     const inScope = (p) => C.matchAny(C.resolvePaths(p, cwd)[0], agentRule.writeOnly, project);
     const outsideRedirect = seg.redirects.some((r) => r.op !== "<" && !DISCARD_TARGETS.has(r.target) && !/^&\d*-?$/.test(r.target) && !inScope(r.target));
     // A file-changing command is fine when every file it names is inside the agent's own area.
@@ -434,7 +481,8 @@ function checkSegment(seg, cwd, guard, project, agent) {
       outsideModify = targets.length === 0 || targets.some((t) => !inScope(t));
     }
     if (outsideModify || gitWrite || outsideRedirect) {
-      return deny(`Blocked by crew guard: the ${agent} agent doesn't change code or git state. Hand this to ${builderText(guard)}.`, "agent-scope");
+      const shown = C.redact([name].concat(args.slice(0, 2)).join(" "), 60);
+      return deny(`Blocked by crew guard: \`${shown}\` changes code or git state, and the ${agent} agent doesn't. Hand this to ${builderText(guard)}.`, "agent-scope");
     }
   }
   return null;
@@ -445,17 +493,21 @@ function checkBash(input, cwd, guard, project, agent) {
   if (/\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b|\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(python3?|node|perl|ruby)\b/.test(cmd)) {
     return deny("Blocked by crew guard: piping a download into a shell runs code nobody reviewed.", "curl-pipe-shell");
   }
-  // Follow "cd" inside the command, so "cd docs; sed -i ... page.md" is checked against docs/page.md.
-  let here = cwd;
-  for (const seg of splitShell(cmd)) {
-    const words = stripWrappers(seg.words);
-    if (words[0] === "cd") {
-      const to = words[1] && words[1] !== "-" ? words[1] : null;
-      if (to) here = path.resolve(here, to.startsWith("~") ? path.join(os.homedir(), to.slice(1)) : to);
-      continue;
+  // The command line itself, then every command the shell would run inside it: $( ... ) and backticks,
+  // including the ones written inside double quotes.
+  for (const line of [cmd].concat(substitutions(cmd))) {
+    // Follow "cd" inside the command, so "cd docs; sed -i ... page.md" is checked against docs/page.md.
+    let here = cwd;
+    for (const seg of splitShell(line)) {
+      const words = stripWrappers(seg.words);
+      if (words[0] === "cd") {
+        const to = words[1] && words[1] !== "-" ? words[1] : null;
+        if (to) here = path.resolve(here, to.startsWith("~") ? path.join(os.homedir(), to.slice(1)) : to);
+        continue;
+      }
+      const d = checkSegment(seg, here, guard, project, agent);
+      if (d) return d;
     }
-    const d = checkSegment(seg, here, guard, project, agent);
-    if (d) return d;
   }
   return null;
 }

@@ -33,6 +33,11 @@ function onDemandSkills(text) {
   return (section.match(/^- `([\w-]+)` \(load it with the Skill tool/gm) || []).map((l) => l.match(/`([\w-]+)`/)[1]);
 }
 
+// The main agent has its always-loaded skills written into its own file, each under a marker.
+function builtInSkills(text) {
+  return ((text || "").match(/<!-- skill: ([\w-]+) -->/g) || []).map((m) => m.match(/<!-- skill: ([\w-]+) -->/)[1]);
+}
+
 function teamNotes(text) {
   const m = (text || "").match(/<!-- crew:team-begin[^>]*-->\n?([\s\S]*?)<!-- crew:team-end -->/);
   if (!m) return "no section";
@@ -55,14 +60,18 @@ function list(project) {
     let studied = null;
     try { studied = C.today(fs.statSync(notesFile).mtime); } catch (e) { studied = null; }
     const rule = (guard.agentRules || {})[name];
+    // The main agent is the person's own session: it has no model of its own and no write limits.
+    const isMain = name === cfg.mainAgent || name === "crew-main";
+    const builtIn = builtInSkills(text);
     return {
       name,
       found: text !== null,
-      role: (fm.description || "").split(/[.(]/)[0].replace(/ for .*$/, "").trim(),
-      model: fm.model || "default",
-      preloaded: fm.skills,
+      role: isMain ? "Main session" : (fm.description || "").split(/[.(]/)[0].replace(/ for .*$/, "").trim(),
+      model: fm.model || (isMain ? "your session's model" : "default"),
+      preloaded: fm.skills.length ? fm.skills : builtIn,
+      builtIn: !fm.skills.length && builtIn.length > 0,
       onDemand: onDemandSkills(text),
-      mayChange: rule && rule.writeOnly ? `only ${rule.writeOnly.map((p) => p.split("{{brainDir}}").join(brain)).slice(0, 3).join(", ")}${rule.writeOnly.length > 3 ? ` and ${rule.writeOnly.length - 3} more` : ""}` : "code in its area",
+      mayChange: isMain && !(rule && rule.writeOnly) ? "anything you ask it to: it is your own session" : rule && rule.writeOnly ? `only ${rule.writeOnly.map((p) => p.split("{{brainDir}}").join(brain)).slice(0, 3).join(", ")}${rule.writeOnly.length > 3 ? ` and ${rule.writeOnly.length - 3} more` : ""}` : "code in its area",
       teamNotes: teamNotes(text),
       studied,
     };
@@ -76,7 +85,7 @@ function render(r) {
   for (const m of r.members) {
     if (!m.found) { lines.push(`${m.name}: agent file missing in .claude/agents/crew/`, ""); continue; }
     lines.push(`${m.name}  ${m.role}, ${m.model}`);
-    lines.push(`  Skills: ${m.preloaded.join(", ") || "none"}${m.onDemand.length ? `; on demand: ${m.onDemand.join(", ")}` : ""}`);
+    lines.push(`  Skills${m.builtIn ? " (written into its instructions)" : ""}: ${m.preloaded.join(", ") || "none"}${m.onDemand.length ? `; on demand: ${m.onDemand.join(", ")}` : ""}`);
     lines.push(`  May change: ${m.mayChange}`);
     lines.push(`  Team notes: ${m.teamNotes}. Study notes: ${m.studied ? `updated ${m.studied}` : "not yet"}`);
     lines.push("");

@@ -15,4 +15,5 @@ First release.
 - `/crew-uninstall` removes exactly what setup added, after showing a plan, and puts `.claude/settings.json` back as it was. The brain stays.
 - Stack packs for Java (Maven, Gradle), Node, Python, Go and Terraform. A repo no pack knows still gets a builder, set up from a few questions.
 - An audit log of what each crew member read, changed and ran, and what was blocked.
+- The guard checks commands the shell would run inside `$( )` and backticks, including inside double quotes. It lets a crew member ask git whether a secret file is ignored or tracked, and list tags, since neither shows a secret nor changes anything. A block message names the command that was blocked.
 - Upgrades refresh the crew's agents, skills and scripts, and never touch the brain, the guard rules or the team's notes.
