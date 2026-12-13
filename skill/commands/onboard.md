@@ -20,7 +20,7 @@ Input after `onboard`: an optional role, for example `backend`, `qa` or `product
    > - **How the crew works here:** the `/crew` commands and the 3 guard rules that matter most.
    > Follow `voice.md`. One page: no history lessons.
 
-3. Show the guide.
+3. Say where the guide is, and show only the three lines of what the project does and the three first tasks. The person opens the file for the rest.
 4. Add one line to `CHANGELOG.md`.
 
 ## Rules

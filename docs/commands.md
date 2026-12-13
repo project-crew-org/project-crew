@@ -25,7 +25,7 @@ Type `/crew-` to see every command with what it does. Each one also works as `/c
 | `/crew-standup` | `/crew-standup`, `/crew-standup yesterday` | Yesterday, today and blockers from your daily log and commits, in your voice. Offers to add today's plan to your log |
 | `/crew-why` | `/crew-why "order status code"` | Who decided it, when, the alternative and the source. Says "still open" or "not recorded" when that's the truth |
 | `/crew-prep` | `/crew-prep "design review"` | Meeting prep: the decisions needed with options and a recommendation, questions to raise, facts with sources. Saved in `crew-knowledge/current/meetings/` |
-| `/crew-verify` | `/crew-verify`, `/crew-verify "Orders"`, `/crew-verify all` | Checks the brain against the code: sections whose code changed since they were verified, expired facts, and sections not marked yet. Proposes edits claim by claim with `path:line`. You approve; nothing is deleted |
+| `/crew-verify` | `/crew-verify`, `/crew-verify "Orders"`, `/crew-verify all` | Checks the brain against the code. With no input: only the sections whose code changed since they were verified, or that expired; if there are none it says so and stops. `all` also checks and marks files that have no mark yet. It shows the corrections in a few lines with one question, and saves the full check in the brain. You approve; nothing is deleted |
 | `/crew-learn` | `/crew-learn`, `/crew-learn "standups have no ticket numbers"` | Turns meeting notes into decisions, open questions and backlog items. Asks before changing CURRENT-STATE. Also records corrections |
 
 ## Changing code
@@ -53,7 +53,7 @@ Type `/crew-` to see every command with what it does. Each one also works as `/c
 
 | Command | Example | What it does |
 |---|---|---|
-| `/crew-list` | `/crew-list` | Each crew member: role, model, skills, what it may change, Team notes and when it last studied the project |
+| `/crew-list` | `/crew-list`, `/crew-list details`, `/crew-list qa` | The crew, one line per member: role, model and what it may change. `details` adds each member's skills, Team notes and study notes; a name shows that one member in full |
 | `/crew-help` | `/crew-help`, `/crew-help "I have a design review tomorrow"` | The commands by what you want to do, or the right command for a goal in plain words |
 | `/crew-guard` | `/crew-guard`, `/crew-guard test` | What the guard blocks and the last blocks. `test` runs every rule and shows the result. Nothing runs for real |
 | `/crew-audit` | `/crew-audit today`, `/crew-audit --agent qa` | What each crew member read, changed, ran and loaded, and what was blocked |

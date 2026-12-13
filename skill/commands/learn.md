@@ -23,7 +23,7 @@ Input after `learn`:
 3. **Approval gate** for CURRENT-STATE and contract changes: show the proposed changes and ask with AskUserQuestion: "Update CURRENT-STATE with these?" Options: Update (Recommended), Not yet.
 4. After approval, apply them, then run a **drift check**: search `<brainDir>/current/` for each old fact and list every file that still says it. Fix brain files directly; list code or contract files for the person.
 5. Add the meeting to the buffer's "Already captured" list. Add one line to `CHANGELOG.md`.
-6. Show a short summary: decisions recorded (with IDs), questions opened, backlog items, drift fixed.
+6. Show a short summary, in at most 8 lines: decisions recorded (with IDs), questions opened, backlog items, drift fixed.
 
 ## A correction
 

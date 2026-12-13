@@ -100,7 +100,7 @@ const mainSettings = JSON.parse(read(path.join(main.root, ".claude/settings.json
 const mainConfig = JSON.parse(read(path.join(main.root, ".claude/crew/config.json")));
 check("sessions start as crew-main, and the config knows it", mainSettings.agent === "crew-main" && mainConfig.mainAgent === "crew-main", JSON.stringify({ agent: mainSettings.agent, mainAgent: mainConfig.mainAgent }));
 check("crew-main has no write limits in the guard: it's the person working", !JSON.parse(read(path.join(main.root, ".claude/crew/guard.json"))).agentRules["crew-main"], "rule found");
-const mainList = spawnSync("node", [path.join(kit, "scripts/tools/crew-list.js"), "--project", main.root], { encoding: "utf8" }).stdout;
+const mainList = spawnSync("node", [path.join(kit, "scripts/tools/crew-list.js"), "--details", "--project", main.root], { encoding: "utf8" }).stdout;
 check("the crew list describes the main agent as your session, with its built-in skills and no write limits", /^crew-main  Main session, your session's model$/m.test(mainList) && /^  Skills \(written into its instructions\): .*crew-main-playbook/m.test(mainList) && /^  Skills \(written into its instructions\): .*crew-team-charter/m.test(mainList) && /^  May change: anything you ask it to: it is your own session$/m.test(mainList) && (mainList.match(/^crew-\S+  /gm) || []).length === 8, mainList.slice(0, 600));
 const own = project("own-agent", [{ name: "crew-main", template: "crew-main" }].concat(JAVA_CREW));
 fs.mkdirSync(path.join(own.root, ".claude"), { recursive: true });

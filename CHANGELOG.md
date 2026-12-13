@@ -13,6 +13,7 @@ First release.
 - It keeps to itself. Everything the crew adds is in a place with "crew" in the name, and every crew member's name starts with `crew-`. The one file of the project's own that setup edits is `.claude/settings.json`, for its hooks. `CLAUDE.md` and `.gitignore` are never touched.
 - Only the MCP servers a project declares in its `.mcp.json` shape the crew. A person's own connectors stay theirs and are written nowhere in the project.
 - `/crew-uninstall` removes exactly what setup added, after showing a plan, and puts `.claude/settings.json` back as it was. The brain stays.
+- Commands report briefly: the answer and what you have to decide, in at most 15 lines, with the full detail saved in the brain. `/crew-verify` with no input checks only what changed or expired, and stops in one line when nothing did.
 - Stack packs for Java (Maven, Gradle), Node, Python, Go and Terraform. A repo no pack knows still gets a builder, set up from a few questions.
 - An audit log of what each crew member read, changed and ran, and what was blocked.
 - The guard checks commands the shell would run inside `$( )` and backticks, including inside double quotes. It lets a crew member ask git whether a secret file is ignored or tracked, and list tags, since neither shows a secret nor changes anything. A block message names the command that was blocked.

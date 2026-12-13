@@ -24,11 +24,15 @@ Run it once after setup, and again with `--refresh` after big changes. With one 
    - **How to build, test and check**
    - **Risks and watch-outs**
    - **Questions for the team**
-5. Show the person:
-   - one combined list of the questions for the team, and offer to add them to the open-questions register with an owner each (ask with AskUserQuestion: "Add these to the register?" Options: Add them (Recommended), Not now);
-   - any differences from the crew standards the builders found, as proposed lines for `<brainDir>/current/conventions/team-standards.md`. Write them only if the person says yes.
-6. **crew-tech-lead** also proposes a `Covers:` line for each section of `<brainDir>/CURRENT-STATE.md` that describes code (the paths that section is about). Show them and add them only if the person says yes, keeping each section's `Verified:` date.
-7. Add one line to `CHANGELOG.md`.
+5. **Save the full report** to `<brainDir>/current/work/onboarding/<YYYY-MM-DD>-study.md`: the combined list of questions for the team, any differences from the crew standards the builders found (as proposed lines for `<brainDir>/current/conventions/team-standards.md`), what nobody could check and why, and the `Covers:` line the **crew-tech-lead** proposes for each section of `<brainDir>/CURRENT-STATE.md` that describes code.
+6. **Show the short version**, in at most 15 lines:
+   - one line: who studied, and where the notes are;
+   - anything that needs fixing now, one line each, at most three, each with the command to act on it in its own code block;
+   - one line: how many questions the crew has for the team, and the two that matter most;
+   - one line each, only when there is something: proposed team-standards lines (the count), things nobody could check (the count);
+   - the path of the full report.
+7. **Ask once**, with one AskUserQuestion call of at most three questions: add the questions to the open-questions register (Add them (Recommended), Not now); write the proposed team-standards lines (only when there are some); add the `Covers:` lines to CURRENT-STATE, keeping each section's `Verified:` date. Nothing is written to the register, the standards or CURRENT-STATE before the person says yes.
+8. Add one line to `CHANGELOG.md`.
 
 ## Rules
 

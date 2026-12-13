@@ -18,7 +18,7 @@ Input after `prep`: the meeting name or topic, for example "design review" or "i
    > - **Asks:** what we need from others, phrased "Can you...".
    > Follow the `crew-decision-framing` and `crew-leadership` skills and `voice.md`. No summary of everything: only what helps in the room.
 
-3. Show the prep file, then a 3-line chat version the person could paste to the attendees.
+3. Show the short version, in at most 12 lines: the goal, each decision the meeting has to make on one line with your recommendation, and the path of the prep file for the rest. Then a 3-line chat version the person could paste to the attendees.
 4. Add one line to `CHANGELOG.md`.
 
 ## Rules

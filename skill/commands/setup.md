@@ -80,12 +80,15 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 ## 5. Show the plan and get one approval
 
 1. Run `node ~/.claude/skills/crew/scripts/setup/crew-setup.js plan <spec> --project .`
-2. Show it short: the counts, then the created and updated paths grouped (brain, conventions, personal, agents, skills, rules, runtime, settings). Say plainly what happens to the person's own files:
-   - Everything the crew adds is in a crew-named place: `<brainDir>/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew.md`.
-   - The only file of theirs that changes is `.claude/settings.json`: the crew's hooks are added, and the line that starts sessions as `crew-main` if they have no session agent of their own. A copy of the file as it was is kept in `.claude/crew/backups/`.
-   - `CLAUDE.md`, `.gitignore` and their own agents, skills and rules are not touched.
-   - `/crew-uninstall` takes all of it out again and leaves the brain.
-3. Then **the choices**, as one short list: each choice from step 3 with what you chose and the file to change it in. Mention anything you couldn't find (a build command, the person) and what happens without it.
+2. Show the plan in at most 15 lines, as plain lines and never as a table:
+   - **What is written:** one line with the number of files and where they go: `<brainDir>/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew.md`.
+   - **What changes of theirs:** one line. Only `.claude/settings.json`, which gets the crew's hooks and the line that starts sessions as `crew-main` (or say it is created, when they have none). `CLAUDE.md`, `.gitignore` and their own agents, skills and rules are not touched.
+   - **The crew:** the members' names on one line.
+   - **What the guard adds for this project:** the protected branches and the never-run commands, one line.
+   - **What the crew will learn from:** the sources, one line.
+   - **What you couldn't find**, one line each, at most three (a build command, the person), and what happens without it.
+   - One line: "`/crew-uninstall` takes all of it out again and keeps the brain."
+3. Don't list every choice. The rest are the defaults from step 3. Say in one line that every choice and the file to change it in will be saved to `<brainDir>/current/work/onboarding/setup-choices.md`, and that they can ask to see them now.
 4. Ask with AskUserQuestion: "Apply this setup?" Options: Apply (Recommended), Cancel. If the person wants a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`.
 
 ## 6. Apply and check
@@ -96,11 +99,12 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
    - `node .claude/crew/tools/guard-selftest.js` shows every case as expected;
    - `.claude/rules/crew.md` exists and its first line starts with `<!-- crew:rules`;
    - `.claude/crew/manifest.json` exists (the list `/crew-uninstall` works from).
-3. Delete the temporary spec file.
+3. Write `<brainDir>/current/work/onboarding/setup-choices.md`: every choice from step 3 as a short list, each with what was chosen and the file to change it in.
+4. Delete the temporary spec file.
 
 ## 7. Tell the person (short)
 
-Write this summary the way `voice.md` says: answer first, plain sentences, no em dashes, no filler.
+Write this summary the way `voice.md` says: answer first, plain sentences, no em dashes, no filler. At most 10 lines.
 
 
 - What the crew is (names), where the brain is, and that the guard is on (paste the self-test's last line).
@@ -117,9 +121,10 @@ For a teammate in a project that already has the crew.
 3. Run `crew-setup.js plan <spec> --project .` then `crew-setup.js join <spec> --project .` (no approval needed: it only creates their own gitignored files).
 4. Tell them: "You're on the crew. Start a new session, then try /crew-standup."
 
-**Upgrade** (`--upgrade`): use `setupSpec` from `.claude/crew/config.json` as the spec, add `me` from `.claude/crew/state/me.json`, run `plan`, show what changes (the crew's scripts, agents and skills: the kit's expertise), and apply after approval. The team's files are never overwritten: the brain, `guard.json`, the team charter, team standards and each agent's Team notes. If a team edited the kit's part of an agent or skill, the plan says so and the upgrade saves their version in `.claude/crew/backups/` first.
+**Upgrade** (`--upgrade`): use `setupSpec` from `.claude/crew/config.json` as the spec, add `me` from `.claude/crew/state/me.json`, run `plan`, show what changes (the crew's scripts, agents and skills: the kit's expertise), and apply after approval. Show the plan as the files that change, one line each, and nothing else. The team's files are never overwritten: the brain, `guard.json`, the team charter, team standards and each agent's Team notes. If a team edited the kit's part of an agent or skill, the plan says so and the upgrade saves their version in `.claude/crew/backups/` first.
 
 An upgrade asks nothing but the final "Apply?", like setup:
 - **New crew members:** add every role the kit has that `setupSpec.roster` doesn't (compare with `crew-main`, `product`, `reviewer` and `devops`), in the order of `suggestedRoster`, as `{ "name": "crew-<role>", "template": "<role>" }`. A member the team switched off in `.claude/crew/settings.json` (`crew.members`) stays off: the script leaves it out.
 - **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json`, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
 - In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then ask "Apply this upgrade?" (Apply, Cancel).
+- After applying, say what takes effect when: the guard, the hooks and the tools are read on every use, so the new ones work at once. A new session is needed only when agents, skills or the rules file changed.

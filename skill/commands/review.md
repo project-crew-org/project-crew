@@ -18,7 +18,7 @@ Input after `review`: a branch name, or a PR number (read through the code host'
 
    Tell each one: "At most 5 findings, each with `path:line`, the issue and the concrete fix. Mark each as must-fix or smaller. Check `<brainDir>/current/decisions/open-questions-and-decisions.md` and don't flag a decided item as wrong. If there's a spec in `<brainDir>/current/work/tasks/`, check the change against its acceptance criteria. Read full files with `git show origin/<branch>:<path>` when the diff isn't enough."
 4. Hand all three results to the **crew-tech-lead**: "Merge these into one review using `<brainDir>/current/conventions/review-format.md`. Drop duplicates. Must fix covers only correctness, security, contracts and data. Tag each finding with the agent that raised it. Keep the reviewer's verdict and say it in the first lines. Keep the person's voice."
-5. Save it to `<brainDir>/current/work/prs/<ticket>-<short-topic>-review.md` and show it.
+5. Save it to `<brainDir>/current/work/prs/<ticket>-<short-topic>-review.md`. Show the short version, in at most 15 lines: the verdict in one line, each must-fix finding on one line (`path:line`, the issue, the fix), the number of smaller findings, and the path of the full review.
 6. Add one line to `CHANGELOG.md`.
 
 ## Rules

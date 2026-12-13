@@ -31,6 +31,18 @@ check("reads what a section was checked against: branch and commit", withRef[0].
 const verifyCmd = fs.readFileSync(path.join(kit, "commands/verify.md"), "utf8");
 check("/crew-verify fetches first, writes the commit into the mark, and only applies what was approved", /fetch the base branch/.test(verifyCmd) && /Verified: <today> \(<branch> <commit>\)/.test(verifyCmd) && /Apply\*\* only what was approved/.test(verifyCmd), "verify.md");
 check("/crew-verify agents propose only, counts become rules, personal details are flagged, no tables", /Propose only: write nothing, not even the CHANGELOG/.test(verifyCmd) && /exact count that changes with every commit/.test(verifyCmd) && /Personal details found/.test(verifyCmd) && /never as a table/.test(verifyCmd), "verify.md");
+check("/crew-verify with no input checks only what changed or expired, and stops in one line when nothing did", /\*\*Nothing:\*\* only the sections the freshness report flags as changed or expired/.test(verifyCmd) && /start no agents\. Say one line/.test(verifyCmd) && /\*\*`all`:\*\* also the files that have no mark yet/.test(verifyCmd), "verify.md");
+check("/crew-verify shows a short result with one question, and saves the full check in the brain", /in at most 15 lines/.test(verifyCmd) && /Don't list the claims that are true/.test(verifyCmd) && /current\/work\/audit\/<YYYY-MM-DD>-verify\.md/.test(verifyCmd) && /Options: Apply all \(Recommended when the corrections are clear\), Let me choose per file, Not now/.test(verifyCmd) && (verifyCmd.match(/AskUserQuestion/g) || []).length === 2, "verify.md");
+check("/crew-verify reads the short freshness report, not every section", /Don't add `--json`/.test(verifyCmd) && !/freshness\.js --json/.test(verifyCmd), "verify.md");
+const routerDoc = fs.readFileSync(path.join(kit, "SKILL.md"), "utf8");
+check("every command keeps what it shows short, and says once that the crew is working", /in at most 15 lines unless the command sets another shape/.test(routerDoc) && /Don't post an update each time one finishes/.test(routerDoc), "SKILL.md");
+const capped = ["setup", "study", "verify", "review", "build", "prep", "spec", "learn", "remediate"];
+const uncapped = capped.filter((c) => !/in at most \d+ lines/.test(fs.readFileSync(path.join(kit, "commands", `${c}.md`), "utf8")));
+check("each command that reports a result says how short the result must be", uncapped.length === 0, uncapped.join(", "));
+const studyCmd = fs.readFileSync(path.join(kit, "commands/study.md"), "utf8");
+check("/crew-study saves the full report in the brain and asks once", /Save the full report\*\* to `<brainDir>\/current\/work\/onboarding\/<YYYY-MM-DD>-study\.md`/.test(studyCmd) && /\*\*Ask once\*\*, with one AskUserQuestion call of at most three questions/.test(studyCmd), "study.md");
+const setupCmd = fs.readFileSync(path.join(kit, "commands/setup.md"), "utf8");
+check("/crew-setup shows the plan as a few plain lines and saves every choice in the brain", /Show the plan in at most 15 lines, as plain lines and never as a table/.test(setupCmd) && /current\/work\/onboarding\/setup-choices\.md/.test(setupCmd), "setup.md");
 
 // ---- a project: the brain at the root, the code in its own repo
 const project = path.join(tmp, "workspace");

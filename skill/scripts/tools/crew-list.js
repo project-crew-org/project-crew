@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Lists the crew of this project: each member's role, model, skills, what it may change,
-// its Team notes and its study notes. Reads the files; changes nothing.
-// Usage: node crew-list.js [--project DIR] [--json]
+// Lists the crew of this project. By default one line per member: its role, model and what it may change.
+// With --details: also its skills, Team notes and study notes. Reads the files; changes nothing.
+// Usage: node crew-list.js [--details] [--member NAME] [--project DIR] [--json]
 "use strict";
 
 const fs = require("fs");
@@ -79,6 +79,37 @@ function list(project) {
   return { project: cfg.projectName || path.basename(project), version, kitVersion: installedKitVersion(), brain, members };
 }
 
+// What a member may change, in a few words.
+function shortChange(m) {
+  if (/^anything/.test(m.mayChange)) return "anything you ask";
+  const parts = m.mayChange.replace(/^only /, "").split(/, | and /);
+  const more = m.mayChange.match(/and (\d+) more$/);
+  const extra = (parts.length - 1 - (more ? 1 : 0)) + (more ? Number(more[1]) : 0);
+  return /^only /.test(m.mayChange) ? `only ${parts[0]}${extra > 0 ? ` and ${extra} more` : ""}` : m.mayChange;
+}
+
+// One line per member: enough to see who is on the crew and what each may touch.
+function renderShort(r) {
+  if (!r.members.length) return "Project Crew isn't set up here yet. Run /crew-setup first.";
+  const width = Math.max(...r.members.map((m) => m.name.length));
+  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/)`, ""];
+  for (const m of r.members) {
+    if (!m.found) { lines.push(`${m.name.padEnd(width)}  agent file missing in .claude/agents/crew/`); continue; }
+    lines.push(`${m.name.padEnd(width)}  ${m.role}, ${m.model}. May change: ${shortChange(m)}${/line/.test(m.teamNotes) ? `. Team notes: ${m.teamNotes}` : ""}`);
+  }
+  return lines.join("\n") + hints(r, true);
+}
+
+function hints(r, short) {
+  const out = [];
+  const unstudied = r.members.filter((m) => m.found && !m.studied).map((m) => m.name);
+  if (unstudied.length === r.members.length && unstudied.length > 1) out.push("Nobody has studied the project yet. Run: /crew-study");
+  else if (unstudied.length) out.push(`No study notes yet for ${unstudied.join(", ")}. Run: /crew-study ${unstudied.join(" ")}`);
+  if (r.kitVersion && r.version !== "unknown" && newer(r.kitVersion, r.version)) out.push(`A newer kit is installed (${r.kitVersion}). Run: /crew-setup --upgrade`);
+  if (short) out.push("For each member's skills and notes: /crew-list details");
+  return out.length ? "\n\n" + out.join("\n") : "";
+}
+
 function render(r) {
   if (!r.members.length) return "Project Crew isn't set up here yet. Run /crew-setup first.";
   const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/)`, ""];
@@ -90,11 +121,7 @@ function render(r) {
     lines.push(`  Team notes: ${m.teamNotes}. Study notes: ${m.studied ? `updated ${m.studied}` : "not yet"}`);
     lines.push("");
   }
-  const hints = [];
-  const unstudied = r.members.filter((m) => m.found && !m.studied).map((m) => m.name);
-  if (unstudied.length) hints.push(`No study notes yet for ${unstudied.join(", ")}. Run: /crew-study ${unstudied.join(" ")}`);
-  if (r.kitVersion && r.version !== "unknown" && newer(r.kitVersion, r.version)) hints.push(`A newer kit is installed (${r.kitVersion}). Run: /crew-setup --upgrade`);
-  return (lines.join("\n").trimEnd() + (hints.length ? "\n\n" + hints.join("\n") : "")).trimEnd();
+  return (lines.join("\n").trimEnd() + hints(r, false)).trimEnd();
 }
 
 function newer(a, b) {
@@ -117,9 +144,15 @@ function main() {
   const pi = args.indexOf("--project");
   const project = path.resolve(pi >= 0 ? args[pi + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd());
   const r = list(project);
-  console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : render(r));
+  // One member, named with or without the crew- prefix, is always shown in full.
+  const mi = args.indexOf("--member");
+  const want = mi >= 0 ? String(args[mi + 1] || "") : "";
+  if (want) r.members = r.members.filter((m) => m.name === want || m.name === `crew-${want}`);
+  if (want && !r.members.length) { console.log(`No crew member called ${want}. Run /crew-list to see the crew.`); return; }
+  const details = args.includes("--details") || Boolean(want);
+  console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : details ? render(r) : renderShort(r));
 }
 
 if (require.main === module) main();
 
-module.exports = { list, render, frontmatter };
+module.exports = { list, render, renderShort, frontmatter };
