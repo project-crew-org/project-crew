@@ -123,6 +123,9 @@ function briefing(project, rulesOnly) {
   const brain = cfg.brainDir;
   const me = C.readJson(path.join(C.crewDir(project), "state", "me.json"), {});
   const roster = (cfg.roster || []).map((r) => (typeof r === "string" ? r : r.name)).join(", ");
+  // A kind of crew can bring its own rules for the brief, and extra files to show a line from.
+  const brief = cfg.brief || {};
+  const rules = Array.isArray(brief.rules) && brief.rules.length ? brief.rules : RULES;
   const out = [];
   out.push(`Project Crew is set up here. Project brain: ${brain}/ (start at ${brain}/START-HERE.md). Crew: ${roster || "see .claude/agents/crew"}. Commands: /crew (list).`);
   const notice = upgradeNotice(project);
@@ -131,8 +134,9 @@ function briefing(project, rulesOnly) {
     const todayIso = process.env.CREW_TODAY || C.today();
     const settings = C.loadSettings(project);
     for (const l of stateLines(readText(path.join(project, brain, "CURRENT-STATE.md")), todayIso, settings.brief.staleDays)) out.push(C.redact(l, 240));
+    // Comparing the brain with the code is for a code project. A kind of crew can switch it off.
     let fresh = [];
-    try { fresh = F.briefLines(F.report(project, { today: todayIso })); } catch (err) { fresh = []; }
+    if (brief.freshness !== false) { try { fresh = F.briefLines(F.report(project, { today: todayIso })); } catch (err) { fresh = []; } }
     for (const l of fresh) out.push(C.redact(l, 240));
     if (me.id) {
       const dailyRel = path.join(brain, "personal", me.id, "daily.md");
@@ -146,6 +150,12 @@ function briefing(project, rulesOnly) {
       }
     } else {
       out.push("No personal layer yet for this person. Run /crew-setup to join the crew.");
+    }
+    // Extra lines a kind of crew asks for: the first lines of a brain file that say what is coming up.
+    for (const item of Array.isArray(brief.show) ? brief.show : []) {
+      const text = readText(path.join(project, brain, String(item.file || "")));
+      const lines = (text || "").split("\n").filter((l) => /^[-*] |^\| *\d/.test(l.trim())).slice(0, Number(item.lines) || 3);
+      if (lines.length) { out.push(`${item.title || item.file}:`); for (const l of lines) out.push("  " + C.redact(l.trim(), 160)); }
     }
     const blocked = countBlocked(readText(path.join(project, brain, "current", "decisions", "backlog.md")));
     if (blocked) out.push(`Backlog: ${blocked} item${blocked === 1 ? " is" : "s are"} blocked (${brain}/current/decisions/backlog.md).`);
@@ -162,7 +172,7 @@ function briefing(project, rulesOnly) {
     }
   }
   out.push("Crew rules:");
-  RULES.forEach((r, i) => out.push(`${i + 1}. ${r}`));
+  rules.forEach((r, i) => out.push(`${i + 1}. ${r}`));
   return out.slice(0, 60).join("\n");
 }
 

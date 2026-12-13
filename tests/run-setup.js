@@ -106,6 +106,36 @@ check("adopt: unrelated agents untouched", read(adopt, ".claude/agents/pr-review
 r = run("apply", adopt, adoptSpec);
 check("adopt: re-run adds nothing twice", read(adopt, "knowledge/CHANGELOG.md").split("Brain adopted").length === 2 && /Nothing to change/.test(r.out), r.out);
 
+// ---------- kinds of crew
+const freshConfig = JSON.parse(read(fresh, ".claude/crew/config.json"));
+check("a software crew: its own commands are added to the project", freshConfig.crewType === "software" && freshConfig.crewCommands.includes("build") && /^name: crew-build$/m.test(read(fresh, ".claude/skills/crew-build/SKILL.md") || "") && /^name: crew-why$/m.test(read(fresh, ".claude/skills/crew-why/SKILL.md") || "") && !fs.existsSync(path.join(fresh, ".claude/skills/crew-setup")), JSON.stringify(freshConfig.crewCommands));
+// A second kind of crew, made up for this test: one helper, its own brain layout, one command.
+const crews = tmp("crew-types-");
+write(crews, "notes/crew.json", JSON.stringify({ id: "notes", name: "Notes", for: "A folder of notes.", roster: [{ name: "helper", template: "helper" }], makers: ["helper"], commands: ["tidy"] }));
+write(crews, "notes/templates/agents/helper.md", "---\nname: {{agentName}}\ndescription: Helper for {{projectName}}. Keeps the notes tidy.\ntools: Read, Edit, Write\nmodel: haiku\n---\n<!-- crew:agent v1 helper -->\n\nYou keep the notes of {{projectName}} tidy.\n\n## Before you start\n\nRead `{{brainDir}}/START-HERE.md`.\n\n## Hard rules\n\n- Never delete a note.\n");
+write(crews, "notes/templates/brain/START-HERE.md", "# Start here\n\nNotes for {{projectName}}.\n");
+write(crews, "notes/templates/brain/CURRENT-STATE.md", "# Current state\n\nNothing yet.\n");
+write(crews, "notes/templates/guard.json", JSON.stringify({ enabled: true, agentRules: {}, blockedCommands: [] }));
+write(crews, "notes/skills/catalog.json", JSON.stringify({ skills: {} }));
+write(crews, "notes/commands/tidy.md", "# /crew-tidy\n\nTidy the notes.\n");
+write(crews, "notes/shortcuts/crew-tidy/SKILL.md", "---\nname: crew-tidy\ndescription: \"Tidy the notes.\"\ndisable-model-invocation: true\n---\n\nRead the kit's crews/notes/commands/tidy.md and follow it.\n");
+const withType = (mode, project, spec) => {
+  const specFile = path.join(project, "..", path.basename(project) + "-spec.json");
+  fs.writeFileSync(specFile, JSON.stringify(spec));
+  const res = spawnSync("node", [setup, mode, specFile, "--project", project], { encoding: "utf8", env: Object.assign({}, process.env, { CREW_CREWS_DIR: crews }) });
+  return { code: res.status, out: res.stdout + res.stderr };
+};
+const notes = tmp("crew-notes-");
+r = withType("apply", notes, { projectName: "my-notes", domain: "Notes.", brainDir: "crew-knowledge", crewType: "notes", me: { name: "Sam" } });
+const notesConfig = JSON.parse(read(notes, ".claude/crew/config.json") || "{}");
+check("another kind of crew: its own members, with no roster in the spec", r.code === 0 && JSON.stringify(notesConfig.roster) === '["crew-helper"]' && notesConfig.crewType === "notes" && /^name: crew-helper$/m.test(read(notes, ".claude/agents/crew/crew-helper.md") || "") && !fs.existsSync(path.join(notes, ".claude/agents/crew/crew-tech-lead.md")), r.out);
+check("another kind of crew: its own brain layout", read(notes, "crew-knowledge/START-HERE.md") === "# Start here\n\nNotes for my-notes.\n" && !fs.existsSync(path.join(notes, "crew-knowledge/current/decisions")), r.out);
+check("another kind of crew: its own commands, and none of the software crew's", JSON.stringify(notesConfig.crewCommands) === '["tidy"]' && Boolean(read(notes, ".claude/skills/crew-tidy/SKILL.md")) && !fs.existsSync(path.join(notes, ".claude/skills/crew-build")), r.out);
+check("another kind of crew: the guard names the members that may change the folder", JSON.stringify(notesConfig.builders) === '["crew-helper"]', JSON.stringify(notesConfig.builders));
+check("another kind of crew: what it doesn't bring comes from the kit (voice, rules, hooks)", Boolean(read(notes, "crew-knowledge/current/conventions/voice.md")) && /^<!-- crew:rules/.test(read(notes, ".claude/rules/crew.md") || "") && Boolean(read(notes, ".claude/crew/hooks/guard.js")), r.out);
+r = withType("apply", tmp("crew-unknown-"), { projectName: "x", brainDir: "crew-knowledge", crewType: "gardening", me: { name: "Sam" } });
+check("a kind of crew the kit doesn't have is refused, with the kinds it does have", r.code === 1 && /No crew type called "gardening"\. This kit has: notes/.test(r.out), r.out);
+
 // ---------- a person's id is short, and stays the same once they are on the crew
 const ids = tmp("crew-ids-");
 r = run("apply", ids, Object.assign({}, baseSpec, { me: { id: "priya.shah.42", name: "Priya Shah" } }));

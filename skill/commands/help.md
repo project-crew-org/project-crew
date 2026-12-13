@@ -4,6 +4,8 @@ Help with the crew's commands. With no input, show them grouped by what people w
 
 ## No input
 
+If `.claude/crew/config.json` names a `crewType` other than `software`, show the table in `KIT/crews/<crewType>/help.md` instead of this one. In a folder with no crew yet, show only the first row and say that `/crew-setup` adds the commands for the kind of crew the folder gets.
+
 Show this, as it is:
 
 | Want to | Run |

@@ -46,7 +46,7 @@ async function main() {
   if (!payload) return;
   const project = C.projectDir(payload);
   const cfg = C.loadConfig(project);
-  if (!cfg.brainDir) return;
+  if (!cfg.brainDir || cfg.writeBack === false) return; // a kind of crew can switch the reminder off
   const brain = cfg.brainDir;
   const ending = process.argv.includes("--end") || payload.hook_event_name === "SessionEnd";
   const { open, lastIndex } = gap(sessionEvents(project, payload.session_id), brain);

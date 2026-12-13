@@ -13,6 +13,8 @@ Check if `.claude/crew/config.json` exists.
 
 ## 2. Read the project (read only)
 
+First run detection (the command is in step 1 below) and settle the kind of crew: `suggestedCrewType`, or the person's answer to "What is this folder for?" (see the table in step 3). For any kind but `software`, read `KIT/crews/<kind>/setup.md` now and follow it in place of steps 2 to 4 and step 7. Steps 5 and 6 (the plan, the approval, applying and the checks) are the same for every kind.
+
 1. Run `node ~/.claude/skills/crew/scripts/setup/detect-stack.js .` and keep the JSON.
 2. Read, briefly:
    - `README.md` (and the code repo's README);
@@ -36,6 +38,7 @@ Setup asks nothing but the final "Apply?". Choose every value yourself, the way 
 | Protect line | Secrets, personal data in logs, contract files (the OpenAPI specs found) | the security member's Team notes |
 | Sources | Every `docSources` entry that looks current (changed in the last year, or holds decisions or runbooks) | `<brainDir>/current/sources.md` |
 | Main session | crew-main | `.claude/settings.json` (remove `"agent"`) |
+| Kind of crew | `suggestedCrewType` from detection: a folder with code gets `software`. When it is empty and `crewTypes` lists more than one kind, ask with AskUserQuestion, before anything else: "What is this folder for?", one option per kind with its name and what it is for. When the kit has only one kind, use it | Run `/crew-uninstall`, then `/crew-setup` again |
 | MCP servers | Only the project's own servers: the ones in its `.mcp.json` (`mcpServers` from detection). For each: more than 10 tools: `member` (a `crew-mcp-<name>` helper on Haiku); 10 or fewer: `main`; writes off. Count a server's tools from your own `mcp__<server>__...` tools; a server you can't count is `member`. Servers that come from the person's own account or their own Claude settings are personal: leave them out of the spec and don't mention them in the plan. They stay available in the main session, and nothing about them is written into the project | `.claude/crew/settings.json` (`mcp.servers`), then `/crew-setup --upgrade` |
 | Crew home | `workspace` when the code is in a subfolder repo, `repo` when the project is a single repo | run setup again with `--ask` |
 | Builder commands | From the stack pack, the README and the CI file. Leave out what you can't tell; the builder says so and asks when it needs one | the builder's Team notes |
@@ -72,6 +75,7 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 | `teamRules` | Hard rules from CLAUDE.md, as bullets |
 | `overview`, `runCommands`, `glossary` | Short drafts from the README (used only when the brain is new) |
 | `ticketPrefix` | The ticket key prefix if you saw one, for example `ABC` (optional) |
+| `crewType` | The kind of crew from step 3, for example `software`. For any kind but `software`, leave out `roster`, the stack and the builder commands: that kind brings its own members |
 | `me` | `{ "id": "<id>", "name": "<name>" }` from step 3 |
 | `mcp` | `{ "<server>": "member" \| "main" \| "off" }` from step 3, for the project's own servers only. The script ignores any server that is not in `.mcp.json` or in `mcpChosen` |
 | `mcpChosen` | Only with `--ask`: the names of servers the person chose to add that are not in `.mcp.json` (optional) |

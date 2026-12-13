@@ -12,8 +12,11 @@ const path = require("path");
 const C = require("../lib/common");
 
 const KIT = path.resolve(__dirname, "..", "..");
-const TEMPLATES = path.join(KIT, "templates");
-const SKILLS = process.env.CREW_SKILLS_DIR || path.join(KIT, "crew-skills");
+const SHARED_TEMPLATES = path.join(KIT, "templates");
+const CREWS = process.env.CREW_CREWS_DIR || path.join(KIT, "crews");
+// The crew type in use, and where its skills are. Set once per run by useCrewType().
+let CREW = null;
+let SKILLS = process.env.CREW_SKILLS_DIR || path.join(KIT, "crew-skills");
 const SCRIPTS = path.join(KIT, "scripts");
 const VERSION = (() => { try { return fs.readFileSync(path.join(KIT, "VERSION"), "utf8").trim(); } catch (e) { return "0.0.0"; } })();
 const MARK_BEGIN = "<!-- crew:begin";
@@ -62,7 +65,35 @@ const TEAM_BEGIN = "<!-- crew:team-begin";
 const TEAM_END = "<!-- crew:team-end -->";
 const PACK_OF_STACK = [[/terraform/i, "terraform"], [/kotlin|gradle/i, "java-gradle"], [/java|maven/i, "java-maven"], [/node|typescript|react|vue|angular|svelte|next/i, "node"], [/python/i, "python"], [/\bgo\b/i, "go"]];
 
+// A crew type is a folder under crews/: what kind of work the crew is for, who is on it and which commands it has.
+// It can bring its own templates and skills; anything it doesn't have comes from the kit's shared ones.
+function crewTypes() {
+  let ids = [];
+  try { ids = fs.readdirSync(CREWS).filter((d) => fs.existsSync(path.join(CREWS, d, "crew.json"))).sort(); } catch (e) { ids = []; }
+  return ids;
+}
+
+function useCrewType(id) {
+  const type = id || "software";
+  const dir = path.join(CREWS, type);
+  const def = C.readJson(path.join(dir, "crew.json"), null);
+  if (!def) throw new Error(`No crew type called "${type}". This kit has: ${crewTypes().join(", ") || "none"}`);
+  CREW = Object.assign({ commands: [], makers: [] }, def, { id: type, dir });
+  const ownSkills = path.join(dir, "skills");
+  SKILLS = process.env.CREW_SKILLS_DIR || (fs.existsSync(ownSkills) ? ownSkills : path.join(KIT, "crew-skills"));
+  return CREW;
+}
+
+// A template file or folder: the crew type's own when it has one, else the kit's shared one.
+function tpl(rel) {
+  const own = CREW && path.join(CREW.dir, "templates", rel);
+  return own && fs.existsSync(own) ? own : path.join(SHARED_TEMPLATES, rel);
+}
+
+// A member's role decides its skills and its write limits. In the software crew every member that is not one of
+// the fixed roles is a builder. In any other crew type the role is simply the member's template.
 function roleOf(member) {
+  if (CREW && CREW.id !== "software") return member.template;
   return ["crew-main", "crew-mcp", "tech-lead", "product", "reviewer", "security", "qa", "devops"].includes(member.template) ? member.template : "builder";
 }
 
@@ -271,6 +302,10 @@ function normaliseSpec(raw) {
   const teamStandards = `\`${spec.brainDir}/current/conventions/team-standards.md\``;
   spec.teamStandardsRef = spec.standardsFile && /[\/.]/.test(spec.standardsFile) ? `${teamStandards} and \`${spec.standardsFile}\`` : teamStandards;
   spec.testPaths = spec.testPaths || [];
+  // The kind of crew this folder gets. A type with a fixed roster brings it; the software crew's comes from the spec.
+  useCrewType(spec.crewType);
+  spec.crewType = CREW.id;
+  if ((!spec.roster || !spec.roster.length) && Array.isArray(CREW.roster)) spec.roster = CREW.roster;
   spec.roster = (spec.roster || []).map((r) => (typeof r === "string" ? { name: r, template: FIXED_TEMPLATES.includes(r) ? r : r.replace(/^crew-/, "") } : r));
   spec.roster = spec.roster.map((r) => Object.assign({}, r, { name: crewName(r.name) }));
   spec.roster = spec.roster.map((r) => (r.template === "builder" ? builderVars(r, spec) : r));
@@ -437,7 +472,7 @@ function planSettings(actions, project, spec = {}, prior = {}) {
   if (raw !== null) {
     try { existing = JSON.parse(raw); } catch (e) { throw new Error(`${rel} is not valid JSON; fix it before setup`); }
   }
-  const crew = JSON.parse(fs.readFileSync(path.join(TEMPLATES, "settings.crew.json"), "utf8"));
+  const crew = JSON.parse(fs.readFileSync(tpl("settings.crew.json"), "utf8"));
   const merged = mergedSettings(existing, crew);
   const main = mainAgentName(spec);
   const setsAgent = Boolean(main && !merged.agent);
@@ -467,7 +502,7 @@ function planSettings(actions, project, spec = {}, prior = {}) {
 
 // The crew's rules for every session and every crew member: their own file, so CLAUDE.md is never edited.
 function planRules(actions, project, spec) {
-  const content = fill(fs.readFileSync(path.join(TEMPLATES, "rules-crew.md"), "utf8"), spec);
+  const content = fill(fs.readFileSync(tpl("rules-crew.md"), "utf8"), spec);
   const existing = read(path.join(project, RULES_FILE));
   if (existing !== null && !existing.includes(RULES_MARK)) {
     actions.push({ kind: "skip", path: RULES_FILE, why: "a rules file with this name exists and isn't the crew's" });
@@ -598,12 +633,13 @@ function buildPlan(project, spec, mode) {
   }
 
   // 1. Brain: create what's missing, never overwrite.
-  const brainTpl = path.join(TEMPLATES, "brain");
+  const brainTpl = tpl("brain");
   for (const rel of listFiles(brainTpl)) {
     planFile(actions, project, path.join(spec.brainDir, rel), fill(fs.readFileSync(path.join(brainTpl, rel), "utf8"), spec));
   }
-  for (const rel of listFiles(path.join(TEMPLATES, "conventions"))) {
-    planFile(actions, project, path.join(spec.brainDir, "current", "conventions", rel), fill(fs.readFileSync(path.join(TEMPLATES, "conventions", rel), "utf8"), spec));
+  const conventionsTpl = tpl("conventions");
+  for (const rel of listFiles(conventionsTpl)) {
+    planFile(actions, project, path.join(spec.brainDir, "current", "conventions", rel), fill(fs.readFileSync(path.join(conventionsTpl, rel), "utf8"), spec));
   }
   // Each person's own folder and the scratch folder stay out of git, through an ignore file inside the brain.
   planFile(actions, project, path.join(spec.brainDir, ".gitignore"), BRAIN_IGNORE);
@@ -626,11 +662,11 @@ function buildPlan(project, spec, mode) {
   const isOff = (m) => offMap[m.name] === false || offMap[m.name.replace(/^crew-/, "")] === false;
   spec.roster = spec.roster.filter((m) => m.template !== "crew-mcp" && !isOff(m)).concat(mcpMembers(project, spec).filter((m) => !isOff(m)));
   for (const member of spec.roster) {
-    const tpl = path.join(TEMPLATES, "agents", `${member.template}.md`);
-    if (!fs.existsSync(tpl)) throw new Error(`No agent template for ${member.template}`);
+    const agentTpl = tpl(path.join("agents", `${member.template}.md`));
+    if (!fs.existsSync(agentTpl)) throw new Error(`No agent template for ${member.template}`);
     const skills = skillsFor(member, catalog, spec);
     skills.forEach((s) => usedSkills.add(s.name));
-    let filled = fill(fs.readFileSync(tpl, "utf8"), Object.assign({ agentName: member.name }, spec, member.vars || {}));
+    let filled = fill(fs.readFileSync(agentTpl, "utf8"), Object.assign({ agentName: member.name }, spec, member.vars || {}));
     const isMain = roleOf(member) === "crew-main";
     if (isMain) {
       const leave = mainLeaveOut(project, spec);
@@ -675,6 +711,13 @@ function buildPlan(project, spec, mode) {
     }
   }
 
+  // 3c. The commands this kind of crew has. Their shortcuts go into the project, so a folder only shows the
+  // commands of its own crew. The commands every crew shares (setup, list, help ...) are linked once by install.sh.
+  const shortcutsDir = path.join(CREW.dir, "shortcuts");
+  for (const rel of fs.existsSync(shortcutsDir) ? listFiles(shortcutsDir) : []) {
+    planFile(actions, project, path.join(".claude", "skills", rel), fs.readFileSync(path.join(shortcutsDir, rel), "utf8"), { managed: true });
+  }
+
   // 4. Crew runtime: hooks, lib, tools (copied so the project works without the kit), config, guard.
   for (const sub of ["hooks", "lib", "tools"]) {
     for (const rel of listFiles(path.join(SCRIPTS, sub))) {
@@ -682,15 +725,20 @@ function buildPlan(project, spec, mode) {
     }
   }
   planFile(actions, project, path.join(".claude", "crew", "VERSION"), VERSION + "\n", { managed: true });
-  const config = {
+  // What this kind of crew sets for the hooks (the rules in the session brief, whether the write-back reminder
+  // and the voice check run). The hooks read it from the project's config, so they work without the kit.
+  const config = Object.assign({}, CREW.config || {}, {
     version: VERSION,
     projectName: spec.projectName,
     brainDir: spec.brainDir,
     crewHome: spec.crewHome || "workspace",
     codeRepos: spec.codeRepos,
+    // The kind of crew, and the commands that kind has on top of the ones every crew shares.
+    crewType: CREW.id,
+    crewCommands: CREW.commands,
     roster: spec.roster.map((r) => r.name),
-    // The members that change code, so the guard can name them when it sends a blocked member their way.
-    builders: spec.roster.filter((r) => roleOf(r) === "builder").map((r) => r.name),
+    // The members that change the folder's own files, so the guard can name them when it sends a blocked member their way.
+    builders: spec.roster.filter((r) => (CREW.id === "software" ? roleOf(r) === "builder" : CREW.makers.includes(r.template))).map((r) => r.name),
     mainAgent: mainAgentName(spec),
     stack: spec.stack || null,
     commands: { build: spec.buildCommand || null, test: spec.testCommand || null, singleTest: spec.singleTestCommand || null, frontend: spec.frontendBuildCommand || null },
@@ -699,9 +747,9 @@ function buildPlan(project, spec, mode) {
     setupSpec: storedSpec(spec),
     // What setup wrote for each agent, so an upgrade can tell which ones the team changed.
     generated,
-  };
+  });
   planFile(actions, project, path.join(".claude", "crew", "config.json"), JSON.stringify(config, null, 2) + "\n", { managed: true });
-  const guard = JSON.parse(fill(fs.readFileSync(path.join(TEMPLATES, "guard.json"), "utf8"), spec));
+  const guard = JSON.parse(fill(fs.readFileSync(tpl("guard.json"), "utf8"), spec));
   guard.protectedBranches = spec.protectedBranches;
   guard.blockedCommands = spec.blockedCommands;
   if (spec.testPaths.length && guard.agentRules && guard.agentRules.qa) {
@@ -764,4 +812,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildPlan, mergedSettings, upsertBlock, fill, normaliseSpec, hash, attachSkills, skillsFor, crewName, shortId };
+module.exports = { crewTypes, useCrewType, buildPlan, mergedSettings, upsertBlock, fill, normaliseSpec, hash, attachSkills, skillsFor, crewName, shortId };

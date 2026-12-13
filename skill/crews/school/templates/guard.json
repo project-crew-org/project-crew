@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "protectedBranches": ["main", "master"],
+  "secretPaths": [".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "id_ecdsa*", "credentials", "credentials.*", ".netrc", ".git-credentials", "~/.aws/**", "~/.ssh/**"],
+  "secretAllow": [".env.example", "*.pub"],
+  "selfProtectedPaths": [".claude/settings.json", ".claude/settings.local.json", ".claude/crew/**", ".mcp.json"],
+  "crewDefinitionPaths": [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew.md"],
+  "agentRules": {
+    "materials": { "writeOnly": ["{{brainDir}}/**"] },
+    "examiner": { "writeOnly": ["{{brainDir}}/**"] }
+  },
+  "blockedCommands": [],
+  "notes": "Changes to this file are made by a person. The guard blocks agents from editing it. The two crew members write only in the brain; the main session is the student's own and has no limit of its own."
+}

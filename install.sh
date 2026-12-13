@@ -49,12 +49,18 @@ if [ -L "$TARGET" ] && [ "$(readlink "$TARGET")" != "$SKILL_SRC" ]; then
   echo "$TARGET points to $(readlink "$TARGET"). Replacing it with this kit."
 fi
 ln -sfn "$SKILL_SRC" "$TARGET"
-# One command per action (/crew-why, /crew-study ...), so typing /crew- shows them all.
+# The commands every crew shares (/crew-setup, /crew-list, /crew-help ...). The commands of one kind of crew
+# are added to a project by /crew-setup, so a folder only shows the commands of its own crew.
 for s in "$SHORTCUTS"/crew-*; do
   link="$SKILLS_DIR/$(basename "$s")"
   if [ -e "$link" ] && [ ! -L "$link" ]; then echo "Skipped $link: it exists and isn't a link to this kit."; continue; fi
   ln -sfn "$s" "$link"
 done
+# A link an older install left behind, to a command that now comes with the project's crew.
+for link in "$SKILLS_DIR"/crew-*; do
+  [ -L "$link" ] || continue
+  case "$(readlink "$link")" in "$SKILL_SRC"/*) [ -e "$link" ] || rm "$link" ;; esac
+done
 chmod +x "$SKILL_SRC"/scripts/hooks/*.js "$SKILL_SRC"/scripts/tools/*.js "$SKILL_SRC"/scripts/setup/*.js 2>/dev/null || true
 echo "Project Crew $VERSION installed: $TARGET -> $SKILL_SRC"
-echo "Next: open a Claude session in a project and run /crew-setup. Type /crew- to see every command."
+echo "Next: open a Claude session in a project and run /crew-setup. It adds the commands for that project's crew."

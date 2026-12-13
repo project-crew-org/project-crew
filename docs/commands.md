@@ -1,6 +1,6 @@
 # Commands
 
-Type `/crew-` to see every command with what it does. Each one also works as `/crew <command>`, for example `/crew-why` or `/crew why`. Run `/crew` on its own for the list. Nothing is pushed, posted, merged or committed by any command: that stays with you.
+Type `/crew-` to see every command with what it does. Seven commands work in any folder: setup, update, uninstall, list, help, guard and audit. The rest belong to the project's crew and appear once setup has run there; the ones below are the software crew's. Each one also works as `/crew <command>`, for example `/crew-why` or `/crew why`. Run `/crew` on its own for the list. Nothing is pushed, posted, merged or committed by any command: that stays with you.
 
 ## Getting started
 

@@ -39,6 +39,10 @@ The crew's brain is always its own folder. The team's documents (a `docs/` folde
 
 If the project already has a crew brain (a folder with `START-HERE.md` and `CURRENT-STATE.md`), setup uses it as it is.
 
+## Kinds of crew
+
+A crew is set up for what the folder is for. Today the kit has one kind, `software`, for a code project. The kind decides who is on the crew, what they know and which commands the folder has. Everything else is the same for every kind: the brain, the session brief, the guard, the audit log, setup, upgrade and uninstall. The seven commands every crew shares are installed once for you; the commands of a project's own crew are added to that project by setup. To add a kind, see [skill/crews/README.md](../skill/crews/README.md).
+
 ## The crew
 
 | Member | Model | Does | Never |

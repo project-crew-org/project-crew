@@ -1,0 +1,29 @@
+{
+  "id": "school",
+  "name": "School study",
+  "for": "A folder for school study: understand topics, make study materials, practise for tests and plan the week.",
+  "notes": "Tutoring is a conversation, so the main session does it itself. The two members do the long work that needs its own room: making materials, and writing and marking practice.",
+  "roster": [
+    { "name": "crew-main", "template": "crew-main" },
+    { "name": "crew-materials", "template": "materials" },
+    { "name": "crew-examiner", "template": "examiner" }
+  ],
+  "makers": [],
+  "commands": ["start", "explain", "make", "quiz", "check", "plan"],
+  "config": {
+    "writeBack": false,
+    "voiceLint": false,
+    "brief": {
+      "freshness": false,
+      "show": [{ "file": "current/calendar.md", "title": "Coming up", "lines": 4 }],
+      "rules": [
+        "Use English, unless the student asks for another language. Then use that language until they ask to switch back.",
+        "Be short and plain: the answer first, then one worked example. After explaining, check with one question that it landed.",
+        "Follow the house rules in the brain's current/conventions/how-we-study.md. They say what kind of help is allowed here.",
+        "Never invent a fact, a date, a quote or a page number. Use the student's own books and notes first, and say when you are not sure.",
+        "After real work (a topic explained, a quiz taken, materials made), update the brain: the subject's file, mistakes.md, and one line in the daily log with node .claude/crew/tools/daily-log.js \"<line>\".",
+        "If the guard blocks something, don't try another way to do it. Say what was blocked and why you needed it."
+      ]
+    }
+  }
+}

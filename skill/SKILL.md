@@ -14,12 +14,15 @@ The kit lives at `~/.claude/skills/crew/`. Call that `KIT` below.
 The arguments are: `$ARGUMENTS`
 
 1. Take the first word as the command, and the rest as its input.
-2. If the command is one of these, read `KIT/commands/<command>.md` and follow it exactly:
-   `setup`, `update`, `list`, `help`, `study`, `standup`, `prep`, `why`, `spec`, `review`, `build`, `learn`, `onboard`, `coach`, `verify`, `secure`, `remediate`, `guard`, `audit`, `uninstall`.
-3. If there's no command, or it is `commands` or isn't in the list, follow `KIT/commands/help.md` with no input. Mention that each command also has its own shortcut, for example `/crew-why`, so typing `/crew-` shows them all.
-4. For every command except `setup`, `update` and `help`: if `.claude/crew/config.json` doesn't exist in the project, say "Project Crew isn't set up here yet. Run /crew setup first." and stop.
+2. If the command is one every crew shares, read `KIT/commands/<command>.md` and follow it exactly:
+   `setup`, `update`, `uninstall`, `list`, `help`, `guard`, `audit`.
+3. Otherwise it may be a command of this project's own crew. Read `.claude/crew/config.json`: `crewType` is the kind of crew (for example `software`) and `crewCommands` lists the commands that kind has. If the command is in that list, read `KIT/crews/<crewType>/commands/<command>.md`, or `KIT/commands/<command>.md` when the crew type has no file of its own for it, and follow that.
+4. If there's no command, or it is `commands` or isn't in either list, follow `KIT/commands/help.md` with no input. Mention that each command also has its own shortcut, for example `/crew-list`, so typing `/crew-` shows them all.
+5. For every command except `setup`, `update` and `help`: if `.claude/crew/config.json` doesn't exist in the project, say "Project Crew isn't set up here yet. Run /crew setup first." and stop.
 
 ## Commands
+
+Every crew has `setup`, `update`, `uninstall`, `list`, `help`, `guard` and `audit`. The others in this table are the software crew's. Another kind of crew has its own, listed in `crewCommands`.
 
 | Command | What it does |
 |---|---|

@@ -1,0 +1,9 @@
+{
+  "notes": "Skills of the study crew. roles maps a member's template (crew-main, materials, examiner, or * for all) to how the skill loads: preload (in the agent from the start; keep it short) or on-demand (loaded with the Skill tool when needed). For crew-main, preloaded skills are written into its agent file.",
+  "skills": {
+    "crew-study-charter": { "roles": { "*": "preload" } },
+    "crew-tutoring": { "roles": { "crew-main": "preload" }, "playbook": true },
+    "crew-study-materials": { "roles": { "materials": "preload", "crew-main": "on-demand" }, "playbook": true },
+    "crew-practice": { "roles": { "examiner": "preload", "crew-main": "on-demand" }, "playbook": true }
+  }
+}

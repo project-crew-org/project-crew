@@ -168,7 +168,7 @@ check("every setting in the guard template is one the guard reads", Object.keys(
 
 // ---- defaults first: setup asks only to apply, and the team changes choices in settings.json
 const setupDoc = read(path.join(kit, "commands/setup.md"));
-check("setup asks nothing but Apply, unless --ask", (setupDoc.match(/AskUserQuestion/g) || []).length === 2 && /Ask with AskUserQuestion: "Apply this setup\?" Options: Apply \(Recommended\), Cancel\./.test(setupDoc) && /\*\*With `--ask`\*\*/.test(setupDoc) && /An upgrade asks nothing but the final "Apply\?"/.test(setupDoc), "setup.md");
+check("setup asks nothing but Apply, unless --ask or it cannot tell what the folder is for", (setupDoc.match(/AskUserQuestion/g) || []).length === 3 && /What is this folder for\?/.test(setupDoc) && /Ask with AskUserQuestion: "Apply this setup\?" Options: Apply \(Recommended\), Cancel\./.test(setupDoc) && /\*\*With `--ask`\*\*/.test(setupDoc) && /An upgrade asks nothing but the final "Apply\?"/.test(setupDoc), "setup.md");
 check("every default says where the team changes it", /\| Choice \| Default \| The team changes it in \|/.test(setupDoc) && /crew\.members/.test(setupDoc) && /mcp\.servers/.test(setupDoc), "setup.md table");
 const off = project("off", FULL_CREW);
 off.apply();
@@ -254,11 +254,19 @@ for (const name of Object.keys(catalog)) {
 const router = read(path.join(kit, "SKILL.md"));
 const listed = ((router.match(/follow it exactly:\n\s*(.+)\n/) || [])[1] || "").match(/`([a-z]+)`/g).map((x) => x.replace(/`/g, ""));
 const shortcutsDir = path.join(kit, "shortcuts");
-const shortcuts = fs.readdirSync(shortcutsDir).sort();
+const sharedShortcuts = fs.readdirSync(shortcutsDir).sort();
+// The software crew's own commands: their shortcuts live with the crew type and are copied into a project by setup.
+const softwareCrew = JSON.parse(read(path.join(kit, "crews/software/crew.json")));
+const softwareShortcutsDir = path.join(kit, "crews/software/shortcuts");
+const softwareShortcuts = fs.readdirSync(softwareShortcutsDir).sort();
+const dirOf = (sc) => (sharedShortcuts.includes(sc) ? shortcutsDir : softwareShortcutsDir);
+const shortcuts = sharedShortcuts.concat(softwareShortcuts);
 check("the /crew hint doesn't list commands that can go out of date", !/setup\|standup/.test(router.match(/^argument-hint:.*$/m)[0]), router.match(/^argument-hint:.*$/m)[0]);
-check("one shortcut per command, no extras", JSON.stringify(shortcuts) === JSON.stringify(listed.map((c) => `crew-${c}`).sort()), `${shortcuts} vs ${listed}`);
+check("one shortcut per command every crew shares, no extras", JSON.stringify(sharedShortcuts) === JSON.stringify(listed.map((c) => `crew-${c}`).sort()) && listed.length === 7, `${sharedShortcuts} vs ${listed}`);
+check("the software crew has one shortcut per command of its own, no extras", JSON.stringify(softwareShortcuts) === JSON.stringify(softwareCrew.commands.map((c) => `crew-${c}`).sort()) && softwareCrew.commands.length === 13, `${softwareShortcuts} vs ${softwareCrew.commands}`);
+check("the router sends a crew's own commands through the project's config", /`crewCommands` lists the commands that kind has/.test(router) && /KIT\/crews\/<crewType>\/commands\/<command>\.md/.test(router), "SKILL.md");
 for (const sc of shortcuts) {
-  const text = read(path.join(shortcutsDir, sc, "SKILL.md")) || "";
+  const text = read(path.join(dirOf(sc), sc, "SKILL.md")) || "";
   const fm = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
   const cmd = sc.replace(/^crew-/, "");
   check(`${sc}: no angle brackets in the description (the menu escapes them)`, !/[<>]/.test(((fm.match(/^description: (.*)$/m) || [])[1]) || ""), fm);
@@ -267,7 +275,7 @@ for (const sc of shortcuts) {
 // ---- models per command: the person's own session never changes model
 const forked = [];
 for (const sc of shortcuts) {
-  const text = read(path.join(shortcutsDir, sc, "SKILL.md")) || "";
+  const text = read(path.join(dirOf(sc), sc, "SKILL.md")) || "";
   const fm = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
   const fork = /^context: fork$/m.test(fm);
   if (fork) forked.push(sc);
@@ -286,7 +294,14 @@ const home = path.join(tmp, "home");
 fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
 const inst = spawnSync("bash", [path.join(kit, "..", "install.sh")], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home, CLAUDE_CONFIG_DIR: "" }) });
 const linked = (() => { try { return fs.readdirSync(path.join(home, ".claude", "skills")).sort(); } catch (e) { return []; } })();
-check("install links the kit and every shortcut", linked.includes("crew") && shortcuts.every((sc) => linked.includes(sc)), inst.stdout + inst.stderr + linked);
+check("install links the kit and the commands every crew shares, and no crew's own commands", linked.includes("crew") && sharedShortcuts.every((sc) => linked.includes(sc)) && !softwareShortcuts.some((sc) => linked.includes(sc)) && linked.length === 8, inst.stdout + inst.stderr + linked);
+// An older install linked every command. A link to a command that now comes with the project's crew is cleared.
+fs.symlinkSync(path.join(kit, "shortcuts", "crew-build"), path.join(home, ".claude", "skills", "crew-build"));
+fs.mkdirSync(path.join(home, ".claude", "skills", "crew-mine"));
+spawnSync("bash", [path.join(kit, "..", "install.sh")], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home, CLAUDE_CONFIG_DIR: "" }) });
+const after = fs.readdirSync(path.join(home, ".claude", "skills")).sort();
+check("install clears a stale link from an older install, and leaves the person's own crew- folder alone", !after.includes("crew-build") && after.includes("crew-mine") && after.includes("crew-list"), after);
+fs.rmdirSync(path.join(home, ".claude", "skills", "crew-mine"));
 spawnSync("bash", [path.join(kit, "..", "install.sh"), "--uninstall"], { encoding: "utf8", env: Object.assign({}, process.env, { HOME: home, CLAUDE_CONFIG_DIR: "" }) });
 check("uninstall removes them all", fs.readdirSync(path.join(home, ".claude", "skills")).length === 0, fs.readdirSync(path.join(home, ".claude", "skills")));
 

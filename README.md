@@ -48,4 +48,4 @@ Run `/crew-update` in a project. It checks for a newer kit, shows what's new, up
 
 ## Contributing
 
-Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack or a skill, see [skill/packs/README.md](skill/packs/README.md) and [skill/crew-skills/README.md](skill/crew-skills/README.md).
+Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack, a skill or a new kind of crew, see [skill/packs/README.md](skill/packs/README.md), [skill/crew-skills/README.md](skill/crew-skills/README.md) and [skill/crews/README.md](skill/crews/README.md).

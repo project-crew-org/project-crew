@@ -247,6 +247,15 @@ function detect() {
   // Every crew gets the same core around its builders. Anything that judges someone else's work is its own member.
   const roster = [{ name: "crew-main", template: "crew-main" }, { name: "crew-tech-lead", template: "tech-lead" }, { name: "crew-product", template: "product" }, ...builders, { name: "crew-reviewer", template: "reviewer" }, { name: "crew-security", template: "security" }, { name: "crew-qa", template: "qa" }, { name: "crew-devops", template: "devops" }];
   result.suggestedRoster = roster;
+
+  // The kinds of crew this kit can set up, and the one that fits this folder. A folder with code gets the
+  // software crew. Anything else is asked about, when the kit has more than one kind.
+  const crewsDir = process.env.CREW_CREWS_DIR || path.resolve(__dirname, "..", "..", "crews");
+  let types = [];
+  try { types = fs.readdirSync(crewsDir).sort(); } catch (err) { types = []; }
+  result.crewTypes = types.map((id) => { try { const d = JSON.parse(read(path.join(crewsDir, id, "crew.json"))); return { id, name: d.name || id, for: d.for || "" }; } catch (err) { return null; } }).filter(Boolean);
+  const hasCode = found.length > 0 || files.some((f) => /\.(js|jsx|ts|tsx|py|java|kt|go|rb|rs|cs|php|swift|c|cc|cpp|h|scala|sql|sh|tf)$/i.test(f));
+  result.suggestedCrewType = hasCode ? "software" : result.crewTypes.length === 1 ? result.crewTypes[0].id : null;
   return result;
 }
 

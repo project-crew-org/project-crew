@@ -58,6 +58,7 @@ function loadGuard(project) {
   guard.agentRules = rules;
   guard.brainDir = brainDir;
   guard.builders = Array.isArray(cfg.builders) ? cfg.builders.filter((n) => typeof n === "string" && n) : [];
+  guard.crewType = cfg.crewType || "software";
   return guard;
 }
 
@@ -67,7 +68,8 @@ function builderText(guard) {
   const names = guard.builders || [];
   if (names.length === 1) return `the ${names[0]} agent`;
   if (names.length > 1) return `a builder (${names.join(", ")})`;
-  return "a builder";
+  // A crew that is not for code has no builders: the person's own session makes the change.
+  return guard.crewType === "software" ? "a builder" : "the main session";
 }
 
 // ---------- decisions ----------
@@ -128,7 +130,7 @@ function checkFileTool(tool, input, cwd, guard, project, agent) {
     if (agentRule && agentRule.writeOnly) {
       const abs = C.resolvePaths(target, cwd)[0];
       if (!C.matchAny(abs, agentRule.writeOnly, project)) {
-        return deny(`Blocked by crew guard: the ${agent} agent can only write to ${agentRule.writeOnly.slice(0, 3).join(", ")}. Ask ${builderText(guard)} to change code. For a throwaway file, such as a script to try something out, use ${guard.brainDir}/scratch/.`, "agent-scope");
+        return deny(`Blocked by crew guard: the ${agent} agent can only write to ${agentRule.writeOnly.slice(0, 3).join(", ")}. Ask ${builderText(guard)} to change ${guard.crewType === "software" ? "code" : "other files"}. For a throwaway file, such as a script to try something out, use ${guard.brainDir}/scratch/.`, "agent-scope");
       }
     }
   }
@@ -482,7 +484,7 @@ function checkSegment(seg, cwd, guard, project, agent) {
     }
     if (outsideModify || gitWrite || outsideRedirect) {
       const shown = C.redact([name].concat(args.slice(0, 2)).join(" "), 60);
-      return deny(`Blocked by crew guard: \`${shown}\` changes code or git state, and the ${agent} agent doesn't. Hand this to ${builderText(guard)}.`, "agent-scope");
+      return deny(`Blocked by crew guard: \`${shown}\` changes ${guard.crewType === "software" ? "code or git state" : "files outside its own area"}, and the ${agent} agent doesn't. Hand this to ${builderText(guard)}.`, "agent-scope");
     }
   }
   return null;
