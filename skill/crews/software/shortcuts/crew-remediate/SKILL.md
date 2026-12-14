@@ -7,4 +7,4 @@ disable-model-invocation: true
 
 Run the Project Crew command `remediate`, exactly as if the person had typed `/crew remediate $ARGUMENTS`.
 
-The kit is in `~/.claude/skills/crew`. Read `~/.claude/skills/crew/SKILL.md` for the rules every command follows, then read `~/.claude/skills/crew/commands/remediate.md` and follow it with this input: $ARGUMENTS
+The kit is in `~/.claude/skills/crew`. Read `~/.claude/skills/crew/SKILL.md` for the rules every command follows, then read `~/.claude/skills/crew/crews/software/commands/remediate.md` and follow it with this input: $ARGUMENTS

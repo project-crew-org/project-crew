@@ -18,6 +18,8 @@ Input after `guard`: `status` (default), `test`, or `explain <rule>`.
    | Crew roles | from `agentRules`, for example "security and tech-lead write only in the brain, qa only tests" |
    | MCP | blocked: merge, approve, decline, delete. Asks first: create, update, comment and other writes |
 
+   If `.claude/crew/company-guard.json` exists, add one row: **Company** | what it adds on top (its protected branches, secret paths and never-run commands, a few examples each). Say that these come from the company and a team cannot switch them off.
+
 2. Show the last 5 blocks: `node .claude/crew/tools/audit-report.js today` and pick the BLOCKED lines. If there are none, say so.
 3. If `"enabled": false`, say clearly that a person switched the guard off and nothing is blocked.
 
@@ -32,6 +34,8 @@ Explain the named rule (for example `protected-branch`, `secret-file`, `agent-sc
 ## Changing the rules
 
 The guard protects its own rules, so the crew can't change them. If the person asks for a change, give them the exact edit to make in `.claude/crew/guard.json` and say that the change applies right away, with no restart needed.
+
+The company's rules (`.claude/crew/company-guard.json` and `.claude/rules/crew-company.md`) are not changed in the project: every upgrade puts them back. They are changed in the company's copy of the kit.
 
 ## What the guard is honest about
 

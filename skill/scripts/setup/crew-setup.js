@@ -16,7 +16,7 @@ const SHARED_TEMPLATES = path.join(KIT, "templates");
 const CREWS = process.env.CREW_CREWS_DIR || path.join(KIT, "crews");
 // The crew type in use, and where its skills are. Set once per run by useCrewType().
 let CREW = null;
-let SKILLS = process.env.CREW_SKILLS_DIR || path.join(KIT, "crew-skills");
+let SKILLS = process.env.CREW_SKILLS_DIR || path.join(KIT, "crews", "software", "skills");
 const SCRIPTS = path.join(KIT, "scripts");
 const VERSION = (() => { try { return fs.readFileSync(path.join(KIT, "VERSION"), "utf8").trim(); } catch (e) { return "0.0.0"; } })();
 const MARK_BEGIN = "<!-- crew:begin";
@@ -29,6 +29,12 @@ const RULES_MARK = "<!-- crew:rules";
 // The only file of the team's own that setup edits is .claude/settings.json (hooks, and which agent sessions start as).
 const AGENTS_DIR = path.join(".claude", "agents", "crew");
 const RULES_FILE = path.join(".claude", "rules", "crew.md");
+// A company's layer: what holds for every team in one company. It lives in the company's own copy of the kit,
+// as skill/company/, and is optional. Setup writes it into each project, and every upgrade refreshes it.
+const COMPANY = process.env.CREW_COMPANY_DIR || path.join(KIT, "company");
+const COMPANY_RULES_FILE = path.join(".claude", "rules", "crew-company.md");
+const COMPANY_RULES_MARK = "<!-- crew:company-rules";
+const COMPANY_GUARD_FILE = path.join(".claude", "crew", "company-guard.json");
 const SETTINGS_FILE = path.join(".claude", "settings.json");
 const BACKUPS_DIR = path.join(".claude", "crew", "backups");
 const MANIFEST = path.join(".claude", "crew", "manifest.json");
@@ -80,7 +86,8 @@ function useCrewType(id) {
   if (!def) throw new Error(`No crew type called "${type}". This kit has: ${crewTypes().join(", ") || "none"}`);
   CREW = Object.assign({ commands: [], makers: [] }, def, { id: type, dir });
   const ownSkills = path.join(dir, "skills");
-  SKILLS = process.env.CREW_SKILLS_DIR || (fs.existsSync(ownSkills) ? ownSkills : path.join(KIT, "crew-skills"));
+  // A kind with no skills folder simply has no skills.
+  SKILLS = process.env.CREW_SKILLS_DIR || ownSkills;
   return CREW;
 }
 
@@ -104,6 +111,78 @@ function packOf(member, spec) {
   const stack = [member.vars && member.vars.stack, Array.isArray(spec.stack) ? spec.stack.join(" ") : spec.stack].filter(Boolean).join(" ");
   const hit = PACK_OF_STACK.find(([re]) => re.test(stack));
   return hit ? hit[1] : null;
+}
+
+// ---- Cost and speed. The kit decides which model each member runs on and a few session limits, so the team
+// doesn't have to. One setting changes all of it: models.profile in .claude/crew/settings.json.
+const PROFILES = ["economy", "balanced", "quality"];
+const MODEL_NAME = /^(opus|sonnet|haiku|fable|inherit|claude-[a-z0-9.-]+)$/;
+// What a profile sets in .claude/settings.json, on top of the hooks. Only settings Claude Code documents for a
+// project's settings file. A key the team already has is never changed.
+const SESSION_TUNING = {
+  economy: { autoCompactWindow: 120000, bashOutputMaxChars: 20000 },
+  balanced: { autoCompactWindow: 200000 },
+  quality: {},
+};
+
+function companyLayer() {
+  const def = C.readJson(path.join(COMPANY, "company.json"), null);
+  if (!def || typeof def !== "object") return null;
+  return { name: String(def.name || "the company"), settings: C.readJson(path.join(COMPANY, "settings.json"), {}) || {} };
+}
+
+// The company's rules, guard and standards, written into the project. They are the company's, not the team's:
+// a team adds its own rules next to them and cannot take from them.
+function planCompany(actions, project, spec) {
+  const company = companyLayer();
+  if (!company) return null;
+  const vars = Object.assign({}, spec, { companyName: company.name });
+  const rules = read(path.join(COMPANY, "rules.md"));
+  if (rules !== null) {
+    const existing = read(path.join(project, COMPANY_RULES_FILE));
+    if (existing !== null && !existing.includes(COMPANY_RULES_MARK)) actions.push({ kind: "skip", path: COMPANY_RULES_FILE, why: "a rules file with this name exists and isn't the crew's" });
+    else planFile(actions, project, COMPANY_RULES_FILE, `${COMPANY_RULES_MARK} (${company.name}'s rules for every team, refreshed by every upgrade. They are changed in the company's copy of the kit, not here.) -->\n` + fill(rules, vars), { managed: true });
+  }
+  const guard = read(path.join(COMPANY, "guard.json"));
+  if (guard !== null) {
+    let parsed;
+    try { parsed = JSON.parse(guard); } catch (e) { throw new Error("The company's guard.json is not valid JSON; fix it in the kit before setup"); }
+    planFile(actions, project, COMPANY_GUARD_FILE, JSON.stringify(parsed, null, 2) + "\n", { managed: true });
+  }
+  const standards = path.join(COMPANY, "standards");
+  for (const rel of fs.existsSync(standards) ? listFiles(standards) : []) {
+    const raw = fs.readFileSync(path.join(standards, rel), "utf8");
+    planFile(actions, project, path.join(".claude", "crew", "company", "standards", rel), rel.endsWith(".md") ? fill(raw, vars) : raw, { managed: true });
+  }
+  return { name: company.name };
+}
+
+// The team's profile; before the first setup, the one the spec asks for, then the company's default.
+function modelSettings(project, spec = {}) {
+  const exists = read(path.join(project, ".claude", "crew", "settings.json")) !== null;
+  const team = teamSettings(project);
+  const company = companyLayer();
+  const asked = exists ? team.models.profile : spec.profile || (company && (company.settings.models || {}).profile) || team.models.profile;
+  return { profile: PROFILES.includes(asked) ? asked : "balanced", members: team.models.members || {}, tune: team.session.tune !== false };
+}
+
+function modelFor(designed, member, models) {
+  const own = models.members[member.name] !== undefined ? models.members[member.name] : models.members[member.name.replace(/^crew-/, "")];
+  if (typeof own === "string" && MODEL_NAME.test(own)) return own;
+  if (models.profile === "economy" && designed === "opus") return "sonnet";
+  if (models.profile === "quality" && designed === "sonnet") return "opus";
+  return designed;
+}
+
+// Writes the member's model into its file. The main session has no model line: it keeps the one the person chose.
+function applyModel(content, member, models) {
+  const m = content.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m || roleOf(member) === "crew-main") return content;
+  const fm = m[1].split("\n");
+  const i = fm.findIndex((l) => /^model:/.test(l));
+  if (i < 0) return content;
+  fm[i] = `model: ${modelFor(fm[i].replace(/^model:\s*/, "").trim(), member, models)}`;
+  return `---\n${fm.join("\n")}\n---\n${content.slice(m[0].length)}`;
 }
 
 function loadCatalog() {
@@ -357,8 +436,11 @@ function planTeamSettings(actions, project, spec = {}) {
   const note = "Project Crew settings for this team. A person changes them; agents can't. Upgrades add new settings and never change these values.";
   const answers = specMcp(spec, project);
   if (existing === null) {
-    const fresh = Object.assign({ notes: note }, JSON.parse(JSON.stringify(C.DEFAULT_SETTINGS)));
+    // A company's copy of the kit can bring its own defaults. They are where a team starts; the team can change them.
+    const company = companyLayer();
+    const fresh = Object.assign({ notes: note }, C.mergeDefaults(C.DEFAULT_SETTINGS, company ? company.settings : {}));
     fresh.mcp.servers = answers;
+    if (PROFILES.includes(spec.profile)) fresh.models.profile = spec.profile;
     return planFile(actions, project, rel, JSON.stringify(fresh, null, 2) + "\n");
   }
   let team;
@@ -477,17 +559,29 @@ function planSettings(actions, project, spec = {}, prior = {}) {
   const main = mainAgentName(spec);
   const setsAgent = Boolean(main && !merged.agent);
   if (setsAgent) merged.agent = main;
+  // Session limits for the team's profile. The kit sets a key only when the team has none, remembers what it
+  // set, and later changes or removes only a value that is still its own.
+  const models = modelSettings(project, spec);
+  const was = (prior.settings && prior.settings.tuning) || {};
+  const want = models.tune ? SESSION_TUNING[models.profile] : {};
+  const tuning = {};
+  for (const key of new Set(Object.keys(was).concat(Object.keys(want)))) {
+    const mine = key in was && merged[key] === was[key];
+    if (key in want) {
+      if (merged[key] === undefined || mine) { merged[key] = want[key]; tuning[key] = want[key]; }
+    } else if (mine) delete merged[key];
+  }
   const next = JSON.stringify(merged, null, 2) + "\n";
   const first = !prior.settings;
   const info = first
-    ? { file: rel.split(path.sep).join("/"), createdByCrew: raw === null, agentSetByCrew: setsAgent ? main : null, original: raw === null ? null : path.join(BACKUPS_DIR, `${rel}.before-crew`).split(path.sep).join("/") }
-    : Object.assign({}, prior.settings, setsAgent ? { agentSetByCrew: main } : {});
+    ? { file: rel.split(path.sep).join("/"), createdByCrew: raw === null, agentSetByCrew: setsAgent ? main : null, tuning, original: raw === null ? null : path.join(BACKUPS_DIR, `${rel}.before-crew`).split(path.sep).join("/") }
+    : Object.assign({}, prior.settings, setsAgent ? { agentSetByCrew: main } : {}, { tuning });
   if (raw === next) { actions.push({ kind: "skip", path: rel, why: "crew hooks up to date" }); return info; }
   const events = Object.keys(crew.hooks).length;
   actions.push({
     kind: raw === null ? "create" : "merge",
     path: rel,
-    why: `${events} hook events${setsAgent ? `, sessions start as ${main}` : ""}${raw === null ? "" : "; your other settings are kept, and the file as it was is saved in .claude/crew/backups/"}`,
+    why: `${events} hook events${setsAgent ? `, sessions start as ${main}` : ""}${Object.keys(tuning).length ? `, session limits for the ${models.profile} profile (${Object.keys(tuning).join(", ")})` : ""}${raw === null ? "" : "; your other settings are kept, and the file as it was is saved in .claude/crew/backups/"}`,
     write: () => {
       if (raw !== null) {
         const original = path.join(project, BACKUPS_DIR, `${rel}.before-crew`);
@@ -638,7 +732,7 @@ function buildPlan(project, spec, mode) {
     planFile(actions, project, path.join(spec.brainDir, rel), fill(fs.readFileSync(path.join(brainTpl, rel), "utf8"), spec));
   }
   const conventionsTpl = tpl("conventions");
-  for (const rel of listFiles(conventionsTpl)) {
+  for (const rel of fs.existsSync(conventionsTpl) ? listFiles(conventionsTpl) : []) {
     planFile(actions, project, path.join(spec.brainDir, "current", "conventions", rel), fill(fs.readFileSync(path.join(conventionsTpl, rel), "utf8"), spec));
   }
   // Each person's own folder and the scratch folder stay out of git, through an ignore file inside the brain.
@@ -656,6 +750,7 @@ function buildPlan(project, spec, mode) {
   const generated = {};
   const catalog = loadCatalog();
   const usedSkills = new Set();
+  const models = modelSettings(project, spec);
   // Members the team switched off in settings.json (crew.members) are left out; MCP helpers come from mcp.servers.
   // A member can be named there with or without the crew- prefix.
   const offMap = teamSettings(project).crew.members || {};
@@ -666,7 +761,7 @@ function buildPlan(project, spec, mode) {
     if (!fs.existsSync(agentTpl)) throw new Error(`No agent template for ${member.template}`);
     const skills = skillsFor(member, catalog, spec);
     skills.forEach((s) => usedSkills.add(s.name));
-    let filled = fill(fs.readFileSync(agentTpl, "utf8"), Object.assign({ agentName: member.name }, spec, member.vars || {}));
+    let filled = applyModel(fill(fs.readFileSync(agentTpl, "utf8"), Object.assign({ agentName: member.name }, spec, member.vars || {})), member, models);
     const isMain = roleOf(member) === "crew-main";
     if (isMain) {
       const leave = mainLeaveOut(project, spec);
@@ -736,6 +831,7 @@ function buildPlan(project, spec, mode) {
     // The kind of crew, and the commands that kind has on top of the ones every crew shares.
     crewType: CREW.id,
     crewCommands: CREW.commands,
+    company: (companyLayer() || {}).name || null,
     roster: spec.roster.map((r) => r.name),
     // The members that change the folder's own files, so the guard can name them when it sends a blocked member their way.
     builders: spec.roster.filter((r) => (CREW.id === "software" ? roleOf(r) === "builder" : CREW.makers.includes(r.template))).map((r) => r.name),
@@ -767,6 +863,7 @@ function buildPlan(project, spec, mode) {
   const prior = readManifest(project);
   const settingsInfo = planSettings(actions, project, spec, prior);
   planRules(actions, project, spec);
+  planCompany(actions, project, spec);
   planFile(actions, project, path.join(".claude", "crew", ".gitignore"), CREW_IGNORE, { managed: true });
   planManifest(actions, project, spec, prior, settingsInfo);
   return actions;

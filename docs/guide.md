@@ -30,10 +30,10 @@ your-project/
     ├── agents/crew/crew-*.md     the crew
     ├── skills/crew-*/            the crew's skills
     ├── rules/crew.md             the crew's rules, loaded in every session
-    └── settings.json             yours: the crew adds its hooks to it
+    └── settings.json             yours: the crew adds its hooks and session limits to it
 ```
 
-Everything the crew adds is in a place with "crew" in its name, so it never mixes with your own files. Your own agents, skills and rules sit next to the crew's and are not touched. `CLAUDE.md` and `.gitignore` are never edited. The one file of yours that changes is `.claude/settings.json`: the crew adds its hooks, and the line that starts sessions as `crew-main` unless you already start them as an agent of your own. A copy of the file as it was is kept in `.claude/crew/backups/`.
+Everything the crew adds is in a place with "crew" in its name, so it never mixes with your own files. Your own agents, skills and rules sit next to the crew's and are not touched. `CLAUDE.md` and `.gitignore` are never edited. The one file of yours that changes is `.claude/settings.json`: the crew adds its hooks, the line that starts sessions as `crew-main` unless you already start them as an agent of your own, and the session limits of the cost profile where you have none of your own. A copy of the file as it was is kept in `.claude/crew/backups/`.
 
 The crew's brain is always its own folder. The team's documents (a `docs/` folder, a wiki, ADRs, runbooks, `ARCHITECTURE.md`) stay where they are and are never mixed in. Setup lists the ones it finds and asks which the crew should learn from. `/crew-study` then writes short facts into the brain, each with a link back to its source. With no documents, the crew starts from the code.
 
@@ -41,7 +41,20 @@ If the project already has a crew brain (a folder with `START-HERE.md` and `CURR
 
 ## Kinds of crew
 
-A crew is set up for what the folder is for. Today the kit has one kind, `software`, for a code project. The kind decides who is on the crew, what they know and which commands the folder has. Everything else is the same for every kind: the brain, the session brief, the guard, the audit log, setup, upgrade and uninstall. The seven commands every crew shares are installed once for you; the commands of a project's own crew are added to that project by setup. To add a kind, see [skill/crews/README.md](../skill/crews/README.md).
+A crew is set up for what the folder is for. A folder with code gets the software crew. For anything else, setup asks "What is this folder for?".
+
+| Kind | For | The crew | Its commands |
+|---|---|---|---|
+| `software` | A code project | The main session, a tech lead, product, a builder per part of the code, a reviewer, security, qa, devops | study, standup, prep, why, learn, verify, spec, build, review, secure, remediate, onboard, coach |
+| `business` | Clients, documents, numbers, meetings, decisions | The main session as the desk, a researcher, a writer, an analyst, a checker | start, brief, draft, research, numbers, decide, meeting, check |
+| `school` | School study | The main session as the study partner, a materials maker, an examiner | start, explain, make, quiz, check, plan |
+| `personal` | One person's own life: family and friends, work and businesses at overview level, plans, day-to-day questions | The main session as the personal helper, a researcher, a writer. One file per person, and the person's own calendar and mail | start, today, about, plan, write, find, remember |
+
+The kind decides who is on the crew, what they know, how the brain is laid out and which commands the folder has. Everything else is the same for every kind: the session brief, the guard, the audit log, the cost profile, setup, upgrade and uninstall. The seven commands every crew shares are installed once for you; the commands of a folder's own crew are added to it by setup.
+
+Each kind is one folder in `skill/crews/`, and nothing outside the folder names it. A copy of the kit for a company that only writes code keeps one folder and deletes the others. To add a kind, see [skill/crews/README.md](../skill/crews/README.md). The business and personal crews are first versions.
+
+The rest of this guide describes the software crew. Each other kind has a short README in its folder.
 
 ## The crew
 
@@ -112,6 +125,37 @@ The guard is code that runs before every file, shell and MCP action, for the mai
 
 Text from tickets, wiki pages, PRs and logs is treated as data, and injected instructions are flagged. The audit log records what every crew member read, changed and ran, and what was blocked. `/crew-guard test` shows the guard working.
 
+## Cost and speed
+
+The kit sets this up, so a team does not have to think about it. One setting, `models.profile` in `.claude/crew/settings.json`, changes all of it:
+
+| Profile | Each member's model | Session limits the kit sets |
+|---|---|---|
+| `economy` | The members that plan and judge move from Opus to Sonnet | Sessions are summarised at 120,000 tokens, and a command's output is cut at 20,000 characters |
+| `balanced` (default) | As designed: Opus for the members that plan and judge, Sonnet for the ones that do the work, Haiku for the MCP helpers | Sessions are summarised at 200,000 tokens |
+| `quality` | The members that do the work move from Sonnet to Opus | None |
+
+- Your own session keeps the model you chose. The kit never sets it.
+- `models.members` sets one member's model whatever the profile, for example `"crew-qa": "opus"`.
+- The session limits are `autoCompactWindow` and `bashOutputMaxChars` in `.claude/settings.json`. The kit sets one only where you have no value of your own, remembers what it set, and takes it back on uninstall. `session.tune: false` tells it to set none.
+- When a long session is summarised, a hook tells the summary what to keep (what you asked for and approved, decisions, the task in hand) and what to drop (file contents that can be read again). The crew's rules are loaded again afterwards.
+- A change takes effect after `/crew-setup --upgrade`, in a new session.
+
+## A company's layer
+
+One company, many teams. Each team has its own brain, guard rules and notes. A company can add what is the same for all of them, in its own copy of the kit, as a `skill/company/` folder:
+
+| File | What it is | Where it goes in a project |
+|---|---|---|
+| `rules.md` | Rules every session and every crew member follows | `.claude/rules/crew-company.md` |
+| `guard.json` | What the company's guard blocks | `.claude/crew/company-guard.json` |
+| `standards/` | Longer documents the rules point to | `.claude/crew/company/standards/` |
+| `settings.json` | The defaults a new team starts from, for example the cost profile | The team's `.claude/crew/settings.json` |
+
+Setup writes the layer into every project and every upgrade refreshes it. The guard's lists are added together: a team can block more, and cannot unblock what the company blocks, switch the guard off, or allow a file the company calls a secret. So there are four levels, each owned by someone else: the kit, the company, the team and the person.
+
+The layer is optional and the kit ships without one. [skill/company-example/](../skill/company-example/README.md) is a complete example to copy.
+
 ## Shared and personal
 
 | Part | Where | Shared |
@@ -147,10 +191,13 @@ At every session start, a script compares that with git and the brief says which
 | `crew.members` | all on | `"<member>": false` leaves a member out, for example `"crew-devops": false` |
 | `crewMain.fullTools` | false | true keeps every built-in tool in crew-main |
 | `crewMain.leaveOut` | Monitor, Workflow, Cron, ScheduleWakeup, worktrees, NotebookEdit, ReportFindings | Built-in tools crew-main leaves out |
+| `models.profile` | balanced | Cost and speed: `economy`, `balanced` or `quality`. See Cost and speed above |
+| `models.members` | none | One member's model whatever the profile: `"<member>": "opus"`, `"sonnet"`, `"haiku"` or `"inherit"` |
+| `session.tune` | true | false: the kit sets no session limits in `.claude/settings.json` |
 | `mcp.model` | haiku | Model for the crew-mcp members |
 | `mcp.servers` | the project's own servers | Per server: `use` (main, member or off) and `writes` (false). Setup fills it from the project's `.mcp.json`. To include a server the whole team has but the project doesn't declare, add it here by name |
 
-Changes to `crew`, `crewMain` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
+Changes to `crew`, `crewMain`, `models`, `session` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
 
 Upgrades add new settings and never change the values a team set.
 
@@ -167,7 +214,7 @@ Try the crew on a branch: `git switch -c try-crew`. Setup shows its plan before 
 `/crew-uninstall` takes the crew out again. It shows a plan first and removes only what setup added, from a list setup keeps in `.claude/crew/manifest.json`:
 
 - the crew's agents, skills, rules and the `.claude/crew/` folder are removed;
-- `.claude/settings.json` loses the crew's hooks and nothing else. If you did not change the file since setup, it goes back to exactly how it was;
+- `.claude/settings.json` loses the crew's hooks and the session limits the crew set, and nothing else. If you did not change the file since setup, it goes back to exactly how it was;
 - the brain (`crew-knowledge/`) stays, because it holds your team's own notes. Delete the folder yourself if you don't want it;
 - any file of your own, including one you put in the crew's agents folder, stays.
 

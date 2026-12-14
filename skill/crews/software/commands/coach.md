@@ -6,7 +6,7 @@ Input after `coach`: what the person needs help with, in plain words. With no in
 
 ## Steps
 
-1. Read `KIT/coach/manager-coach.md` and coach the way it says. Where it says `{{brainDir}}`, use `brainDir` from `.claude/crew/config.json`; outside a crew project there is no brain, so nothing is saved.
+1. Read `KIT/crews/software/coach/manager-coach.md` and coach the way it says. Where it says `{{brainDir}}`, use `brainDir` from `.claude/crew/config.json`; outside a crew project there is no brain, so nothing is saved.
 2. Pick the mode that fits. Ask one to three short questions only if the answer would change what you give. Then give something they can use in the next hour: a plan, a script, an agenda, a brief, a decision with options.
 3. Keep going in the conversation as long as they want. Answer first, short, in plain words.
 

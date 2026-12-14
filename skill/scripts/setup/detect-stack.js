@@ -51,7 +51,8 @@ function rel(p) {
   return path.relative(root, p) || ".";
 }
 
-const PACKS_DIR = path.resolve(__dirname, "..", "..", "packs");
+// Stack packs belong to the software kind of crew. A copy of the kit without that kind has none.
+const PACKS_DIR = path.resolve(__dirname, "..", "..", "crews", "software", "packs");
 const READ_LIMIT = 200 * 1024;
 
 // Packs are the kit's own files (packs/*.js), reviewed like any other code. A broken pack is skipped, never fatal.
@@ -255,7 +256,8 @@ function detect() {
   try { types = fs.readdirSync(crewsDir).sort(); } catch (err) { types = []; }
   result.crewTypes = types.map((id) => { try { const d = JSON.parse(read(path.join(crewsDir, id, "crew.json"))); return { id, name: d.name || id, for: d.for || "" }; } catch (err) { return null; } }).filter(Boolean);
   const hasCode = found.length > 0 || files.some((f) => /\.(js|jsx|ts|tsx|py|java|kt|go|rb|rs|cs|php|swift|c|cc|cpp|h|scala|sql|sh|tf)$/i.test(f));
-  result.suggestedCrewType = hasCode ? "software" : result.crewTypes.length === 1 ? result.crewTypes[0].id : null;
+  const hasSoftware = result.crewTypes.some((k) => k.id === "software");
+  result.suggestedCrewType = hasCode && hasSoftware ? "software" : result.crewTypes.length === 1 ? result.crewTypes[0].id : null;
   return result;
 }
 

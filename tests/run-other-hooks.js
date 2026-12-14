@@ -117,6 +117,14 @@ r = hook("audit.js", { hook_event_name: "UserPromptSubmit", session_id: "a1", pr
 const lines = fs.readFileSync(auditFile, "utf8");
 check("ordinary prompts are never logged", !/hunter2/.test(lines) && !/please deploy/.test(lines), "prompt leaked into audit");
 
+// ---- compact: what a summary of a long session should keep
+r = hook("compact.js", { hook_event_name: "PreCompact", trigger: "auto", session_id: "c1" });
+check("before a session is summarised, the crew says what to keep and what to drop", r.code === 0 && /^Project Crew: what this summary should keep\./.test(r.out) && /what they approved or refused/.test(r.out) && /text copied from knowledge\//.test(r.out) && r.out.length < 2000, r.out + r.err);
+const noCrew = fs.mkdtempSync(path.join(os.tmpdir(), "crew-none-"));
+r = hook("compact.js", { hook_event_name: "PreCompact", trigger: "manual" }, [], { CLAUDE_PROJECT_DIR: noCrew });
+check("in a folder with no crew the compaction hook says nothing", r.code === 0 && r.out === "", r.out + r.err);
+fs.rmSync(noCrew, { recursive: true, force: true });
+
 const failed = results.filter((x) => !x).length;
 console.log(`\n${results.length - failed}/${results.length} passed.`);
 fs.rmSync(project, { recursive: true, force: true });

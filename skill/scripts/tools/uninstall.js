@@ -15,6 +15,8 @@ const AGENT_MARK = "<!-- crew:agent";
 const RULES_MARK = "<!-- crew:rules";
 const AGENTS_DIR = ".claude/agents/crew";
 const RULES_FILE = ".claude/rules/crew.md";
+const COMPANY_RULES_FILE = ".claude/rules/crew-company.md";
+const COMPANY_RULES_MARK = "<!-- crew:company-rules";
 const SETTINGS_FILE = ".claude/settings.json";
 
 function read(file) { try { return fs.readFileSync(file, "utf8"); } catch (e) { return null; } }
@@ -33,7 +35,7 @@ function listFiles(dir, base = dir) {
 // Only these places can hold crew files outside the crew's own folders. Anything else in a manifest is ignored,
 // so a damaged or edited manifest can never make this script delete the team's own files.
 function isCrewPlace(rel) {
-  return rel === RULES_FILE || rel.startsWith(AGENTS_DIR + "/") || /^\.claude\/skills\/crew-[^/]+\//.test(rel);
+  return rel === RULES_FILE || rel === COMPANY_RULES_FILE || rel.startsWith(AGENTS_DIR + "/") || /^\.claude\/skills\/crew-[^/]+\//.test(rel);
 }
 
 // A project whose manifest is missing: find the crew's files by where they are and how they are marked.
@@ -43,6 +45,7 @@ function discover(project, cfg) {
     if ((read(path.join(project, AGENTS_DIR, f)) || "").includes(AGENT_MARK)) files.push(`${AGENTS_DIR}/${f}`);
   }
   if ((read(path.join(project, RULES_FILE)) || "").includes(RULES_MARK)) files.push(RULES_FILE);
+  if ((read(path.join(project, COMPANY_RULES_FILE)) || "").includes(COMPANY_RULES_MARK)) files.push(COMPANY_RULES_FILE);
   let skills = [];
   try { skills = fs.readdirSync(path.join(project, ".claude", "skills")).filter((d) => d.startsWith("crew-")); } catch (e) { skills = []; }
   for (const d of skills) for (const f of listFiles(path.join(project, ".claude", "skills", d))) files.push(`.claude/skills/${d}/${f}`);
@@ -87,8 +90,11 @@ function settingsStep(project, info) {
   if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
   const agentOut = Boolean(info && info.agentSetByCrew && s.agent === info.agentSetByCrew);
   if (agentOut) delete s.agent;
-  if (!hooksOut && !agentOut) return null;
-  const what = [hooksOut ? `the crew's ${hooksOut} hook${hooksOut === 1 ? "" : "s"}` : null, agentOut ? `"agent": "${info.agentSetByCrew}"` : null].filter(Boolean).join(" and ");
+  // Session limits the crew set, when the value is still the one it set.
+  const tuned = Object.entries((info && info.tuning) || {}).filter(([k, v]) => s[k] === v).map(([k]) => k);
+  for (const k of tuned) delete s[k];
+  if (!hooksOut && !agentOut && !tuned.length) return null;
+  const what = [hooksOut ? `the crew's ${hooksOut} hook${hooksOut === 1 ? "" : "s"}` : null, agentOut ? `"agent": "${info.agentSetByCrew}"` : null, tuned.length ? `the session limits it set (${tuned.join(", ")})` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
   const originalRaw = info && info.original ? read(path.join(project, info.original)) : null;
   let original = null;
   try { original = originalRaw === null ? null : JSON.parse(originalRaw); } catch (e) { original = null; }

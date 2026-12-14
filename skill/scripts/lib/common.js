@@ -59,6 +59,16 @@ const DEFAULT_SETTINGS = {
   crew: {
     members: {}, // "<member>": false leaves a member out (takes effect after /crew-setup --upgrade)
   },
+  models: {
+    // Cost and speed. "balanced": each member runs on the model its job needs. "economy": the members that judge
+    // and plan (opus) run on sonnet, and sessions are summarised sooner. "quality": the members that do the work
+    // (sonnet) run on opus, and no session limits are set. Takes effect after /crew-setup --upgrade.
+    profile: "balanced",
+    members: {}, // "<member>": "opus" | "sonnet" | "haiku" | "inherit": one member's model, whatever the profile
+  },
+  session: {
+    tune: true, // false: the kit sets no session limits in .claude/settings.json, only its hooks and the session agent
+  },
   crewMain: {
     fullTools: false, // true: crew-main keeps every built-in tool (takes effect after /crew-setup --upgrade, in a new tab)
     // Built-in tools crew-main leaves out unless fullTools is true. Used rarely, and each costs 1,000 to 2,000 tokens a session.

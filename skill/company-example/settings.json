@@ -1,0 +1,4 @@
+{
+  "models": { "profile": "balanced" },
+  "freshness": { "verifyDays": 60 }
+}

@@ -3,13 +3,14 @@
 // and stack, kit-owned refreshes with Team notes kept, the crew's notes, and the upgrade notice.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
 const kit = path.resolve(__dirname, "..", "skill");
-const skillsDir = path.join(kit, "crew-skills");
+const skillsDir = path.join(kit, "crews/software/skills");
 const setupJs = path.join(kit, "scripts/setup/crew-setup.js");
 const results = [];
 const check = (name, ok, detail) => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : "  -> " + detail}`); };
@@ -19,7 +20,7 @@ const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch (e) { ret
 // ---- the catalog and every skill in it
 const catalog = JSON.parse(read(path.join(skillsDir, "catalog.json"))).skills;
 const ROLES = ["*", "crew-main", "tech-lead", "product", "builder", "reviewer", "security", "qa", "devops"];
-const PACKS = fs.readdirSync(path.join(kit, "packs")).filter((f) => f.endsWith(".js")).map((f) => f.replace(/\.js$/, ""));
+const PACKS = fs.readdirSync(path.join(kit, "crews/software/packs")).filter((f) => f.endsWith(".js")).map((f) => f.replace(/\.js$/, ""));
 for (const [name, entry] of Object.entries(catalog)) {
   const text = read(path.join(skillsDir, name, "SKILL.md")) || "";
   const fm = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
@@ -82,7 +83,7 @@ check("product and reviewer run on opus", ["product", "reviewer"].every((n) => /
 const fullGuard = JSON.parse(read(path.join(full.root, ".claude/crew/guard.json")));
 check("the guard limits product and reviewer to the brain, devops to pipeline and config", JSON.stringify(fullGuard.agentRules["crew-product"].writeOnly) === '["knowledge/**"]' && JSON.stringify(fullGuard.agentRules["crew-reviewer"].writeOnly) === '["knowledge/**"]' && fullGuard.agentRules["crew-devops"].writeOnly.includes("Jenkinsfile*") && !fullGuard.agentRules["crew-java-backend"], JSON.stringify(fullGuard.agentRules));
 const guardJs = fs.readFileSync(path.join(kit, "scripts/hooks/guard.js"), "utf8");
-const kitDeploy = JSON.parse(read(path.join(kit, "templates/guard.json"))).deployCommands;
+const kitDeploy = JSON.parse(read(path.join(kit, "crews/software/templates/guard.json"))).deployCommands;
 check("the guard's built-in deploy list matches the template", guardJs.includes(`deployCommands: [${kitDeploy.map((c) => JSON.stringify(c)).join(", ")}]`), "lists differ");
 
 // ---- crew-main: the main session, with its skills written into its own file
@@ -154,11 +155,12 @@ fs.writeFileSync(chosenSpecFile, JSON.stringify(Object.assign(JSON.parse(read(ch
 chosen.apply();
 check("a server the person chose by name is included, even without a .mcp.json", fs.existsSync(path.join(chosen.root, ".claude/agents/crew/crew-mcp-team-wiki.md")), "member missing");
 const setupMd = read(path.join(kit, "commands/setup.md"));
+const softwareSetupMd = read(path.join(kit, "crews/software/setup.md"));
 check("an upgrade gives undecided MCP servers the default, and never changes decided ones", /MCP servers the team hasn't decided on yet/.test(setupMd.slice(setupMd.indexOf("**Upgrade**"))) && /Servers already in `settings.json` are never changed/.test(setupMd), "setup.md upgrade");
-check("the guard knows crew agent and skill files", JSON.stringify(JSON.parse(read(path.join(kit, "templates/guard.json"))).crewDefinitionPaths) === '[".claude/agents/**",".claude/skills/**",".claude/rules/crew.md"]', "template");
+check("the guard knows crew agent and skill files", JSON.stringify(JSON.parse(read(path.join(kit, "crews/software/templates/guard.json"))).crewDefinitionPaths) === '[".claude/agents/**",".claude/skills/**",".claude/rules/crew*.md"]', "template");
 
 // ---- the guard's built-in defaults and its template say the same thing
-const guardTemplate = JSON.parse(read(path.join(kit, "templates/guard.json")));
+const guardTemplate = JSON.parse(read(path.join(kit, "crews/software/templates/guard.json")));
 const guardDefaults = require(path.join(kit, "scripts/hooks/guard.js")).DEFAULT_GUARD;
 for (const key of ["enabled", "protectedBranches", "secretPaths", "secretAllow", "selfProtectedPaths", "crewDefinitionPaths", "blockedCommands", "deployCommands", "mcp"]) {
   check(`guard defaults match the template: ${key}`, JSON.stringify(guardDefaults[key]) === JSON.stringify(guardTemplate[key]), `guard.js has ${JSON.stringify(guardDefaults[key])}, the template has ${JSON.stringify(guardTemplate[key])}`);
@@ -167,7 +169,7 @@ const guardKnownKeys = new Set(Object.keys(guardDefaults).concat(["notes"]));
 check("every setting in the guard template is one the guard reads", Object.keys(guardTemplate).every((k) => guardKnownKeys.has(k)), Object.keys(guardTemplate).filter((k) => !guardKnownKeys.has(k)).join(", "));
 
 // ---- defaults first: setup asks only to apply, and the team changes choices in settings.json
-const setupDoc = read(path.join(kit, "commands/setup.md"));
+const setupDoc = setupMd + softwareSetupMd;
 check("setup asks nothing but Apply, unless --ask or it cannot tell what the folder is for", (setupDoc.match(/AskUserQuestion/g) || []).length === 3 && /What is this folder for\?/.test(setupDoc) && /Ask with AskUserQuestion: "Apply this setup\?" Options: Apply \(Recommended\), Cancel\./.test(setupDoc) && /\*\*With `--ask`\*\*/.test(setupDoc) && /An upgrade asks nothing but the final "Apply\?"/.test(setupDoc), "setup.md");
 check("every default says where the team changes it", /\| Choice \| Default \| The team changes it in \|/.test(setupDoc) && /crew\.members/.test(setupDoc) && /mcp\.servers/.test(setupDoc), "setup.md table");
 const off = project("off", FULL_CREW);
@@ -270,7 +272,7 @@ for (const sc of shortcuts) {
   const fm = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
   const cmd = sc.replace(/^crew-/, "");
   check(`${sc}: no angle brackets in the description (the menu escapes them)`, !/[<>]/.test(((fm.match(/^description: (.*)$/m) || [])[1]) || ""), fm);
-  check(`${sc}: user-only, quoted description, runs commands/${cmd}.md`, new RegExp(`^name: ${sc}$`, "m").test(fm) && /^description: ".+"$/m.test(fm) && /^disable-model-invocation: true$/m.test(fm) && text.includes(`commands/${cmd}.md`) && fs.existsSync(path.join(kit, "commands", `${cmd}.md`)), fm);
+  check(`${sc}: user-only, quoted description, runs commands/${cmd}.md`, new RegExp(`^name: ${sc}$`, "m").test(fm) && /^description: ".+"$/m.test(fm) && /^disable-model-invocation: true$/m.test(fm) && text.includes(`commands/${cmd}.md`) && fs.existsSync(path.join(kit, sharedShortcuts.includes(sc) ? "commands" : "crews/software/commands", `${cmd}.md`)), fm);
 }
 // ---- models per command: the person's own session never changes model
 const forked = [];
@@ -281,7 +283,7 @@ for (const sc of shortcuts) {
   if (fork) forked.push(sc);
   check(`${sc}: a model is set only for a forked command (switching the session's model loses its cache)`, !/^model:/m.test(fm) || fork, fm);
   if (fork) {
-    const doc = read(path.join(kit, "commands", `${sc.replace(/^crew-/, "")}.md`)) || "";
+    const doc = read(path.join(kit, sharedShortcuts.includes(sc) ? "commands" : "crews/software/commands", `${sc.replace(/^crew-/, "")}.md`)) || "";
     check(`${sc}: forked, so its command asks no questions and starts no crew agents`, !/AskUserQuestion|Agent tool|Agent calls|\bHand (it|the|this|all)\b/.test(doc) && /^model: haiku$/m.test(fm), doc.slice(0, 200));
   }
 }

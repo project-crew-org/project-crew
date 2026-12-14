@@ -36,12 +36,12 @@ const DEFAULT_GUARD = {
   secretAllow: [".env.example", ".env.sample", ".env.template", "*.pub"],
   selfProtectedPaths: [".claude/settings.json", ".claude/settings.local.json", ".claude/crew/**", ".mcp.json"],
   // Files that define the crew. Crew members can't change them; the main session asks the person first.
-  crewDefinitionPaths: [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew.md"],
+  crewDefinitionPaths: [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew*.md"],
   agentRules: {},
   blockedCommands: [],
   // Commands that change a real environment. No crew agent runs them; a person does, outside the crew.
   deployCommands: ["kubectl apply", "kubectl create", "kubectl delete", "kubectl replace", "kubectl patch", "kubectl scale", "kubectl rollout", "kubectl set", "kubectl edit", "kubectl drain", "helm install", "helm upgrade", "helm rollback", "helm uninstall", "helm delete", "terraform apply", "terraform destroy", "terraform import", "tofu apply", "tofu destroy", "argocd app sync", "argocd app rollback", "argocd app delete", "spin pipeline execute", "gh workflow run", "gh release create", "mvn deploy", "mvnw deploy", "gradle publish", "gradlew publish", "npm publish", "docker push", "podman push"],
-  mcp: { block: ["merge", "approve", "decline", "delete", "remove"], ask: ["create", "update", "add", "comment", "post", "edit", "transition", "assign", "upload", "put", "patch", "set", "move", "link", "publish", "write", "reply"] },
+  mcp: { block: ["merge", "approve", "decline", "delete", "remove"], ask: ["create", "update", "add", "comment", "post", "edit", "transition", "assign", "upload", "put", "patch", "set", "move", "link", "publish", "write", "reply", "send", "forward", "respond"] },
 };
 // These defaults are what a project gets when its guard.json is missing or leaves a list out.
 // They match templates/guard.json; tests/run-skills.js checks that they still do.
@@ -57,6 +57,23 @@ function loadGuard(project) {
   }
   guard.agentRules = rules;
   guard.brainDir = brainDir;
+  // A company's rules, written by setup from the company's copy of the kit. They are added to the team's:
+  // what the company blocks stays blocked, and a team can add to it but not take from it.
+  const company = C.readJson(path.join(C.crewDir(project), "company-guard.json"), null);
+  if (company && typeof company === "object") {
+    const union = (a, b) => {
+      const seen = new Set();
+      return (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).filter((x) => { const k = JSON.stringify(x); if (seen.has(k)) return false; seen.add(k); return true; });
+    };
+    for (const key of ["protectedBranches", "secretPaths", "selfProtectedPaths", "crewDefinitionPaths", "blockedCommands", "deployCommands"]) guard[key] = union(guard[key], company[key]);
+    const mcp = guard.mcp || {};
+    guard.mcp = { block: union(mcp.block, (company.mcp || {}).block), ask: union(mcp.ask, (company.mcp || {}).ask) };
+    guard.enabled = true; // a team cannot switch off a guard its company turned on
+    // The team's secretAllow cannot open a file the company calls a secret; only the company's own can.
+    guard.companySecrets = { paths: Array.isArray(company.secretPaths) ? company.secretPaths : [], allow: union(DEFAULT_GUARD.secretAllow, company.secretAllow) };
+  }
+  // The company's rules file is one of the crew's definition files, also in a project whose guard.json is older.
+  if (!(guard.crewDefinitionPaths || []).includes(".claude/rules/crew-company.md")) guard.crewDefinitionPaths = (guard.crewDefinitionPaths || []).concat([".claude/rules/crew-company.md"]);
   guard.builders = Array.isArray(cfg.builders) ? cfg.builders.filter((n) => typeof n === "string" && n) : [];
   guard.crewType = cfg.crewType || "software";
   return guard;
@@ -88,6 +105,9 @@ const ask = (reason, rule) => new Decision("ask", reason, rule);
 
 function isSecret(p, cwd, guard, project) {
   for (const abs of C.resolvePaths(p, cwd)) {
+    const cs = guard.companySecrets;
+    const byCompany = cs && !C.matchAny(abs, cs.allow, project) ? C.matchAny(abs, cs.paths, project) : null;
+    if (byCompany) return byCompany;
     if (C.matchAny(abs, guard.secretAllow, project)) continue;
     const hit = C.matchAny(abs, guard.secretPaths, project);
     if (hit) return hit;

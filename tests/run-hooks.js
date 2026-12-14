@@ -3,6 +3,7 @@
 // Usage: node tests/run-hooks.js [path/to/guard.js]
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -30,7 +31,7 @@ function makeProject() {
   write("knowledge/START-HERE.md", "# start\n");
   write("secrets/key.txt", "k\n");
   fs.symlinkSync(".env", path.join(dir, "link.txt"));
-  const guard = JSON.parse(fs.readFileSync(path.join(kit, "skill/templates/guard.json"), "utf8").split("{{brainDir}}").join("knowledge"));
+  const guard = JSON.parse(fs.readFileSync(path.join(kit, "skill/crews/software/templates/guard.json"), "utf8").split("{{brainDir}}").join("knowledge"));
   // The kit's limits are keyed by role; setup writes each one under the member's own name, which starts with crew-.
   guard.agentRules = Object.fromEntries(Object.entries(guard.agentRules).map(([role, rule]) => [`crew-${role}`, rule]));
   write(".claude/crew/guard.json", JSON.stringify(guard, null, 2));

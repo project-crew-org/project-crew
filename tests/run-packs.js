@@ -2,6 +2,7 @@
 // Tests for stack packs, the generic builder, the team's never-run list and team-owned agents.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -27,7 +28,7 @@ const names = (d) => d.suggestedRoster.map((r) => r.name);
 const builder = (d, n) => d.suggestedRoster.find((r) => r.name === n);
 
 // ---- every pack follows the contract
-const packDir = path.join(kit, "packs");
+const packDir = path.join(kit, "crews/software/packs");
 for (const file of fs.readdirSync(packDir).filter((f) => f.endsWith(".js"))) {
   const pack = require(path.join(packDir, file));
   const emptyCtx = { root: "/x", byName: () => [], has: () => false, read: () => "", rel: (f) => f, dirOf: (f) => path.dirname(f) };
@@ -117,7 +118,7 @@ let agentNow = fs.readFileSync(agentFile, "utf8");
 check("every agent has a Team notes section", /## Team notes\n\n<!-- crew:team-begin/.test(agentNow) && /<!-- crew:team-end -->/.test(agentNow), agentNow.slice(-800));
 agentNow = agentNow.replace("None yet.\n<!-- crew:team-end -->", "- Plans are reviewed by the platform team.\n<!-- crew:team-end -->");
 fs.writeFileSync(agentFile, agentNow);
-const tplFile = path.join(kit, "templates/agents/builder.md");
+const tplFile = path.join(kit, "crews/software/templates/agents/builder.md");
 const tplBefore = fs.readFileSync(tplFile, "utf8");
 try {
   fs.writeFileSync(tplFile, tplBefore.replace("## Output", "## Output\n\n- (new kit line)"));

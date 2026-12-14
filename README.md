@@ -2,13 +2,17 @@
 
 A coding agent starts every session knowing only the code. A good engineer starts the day knowing the project, the decisions, the team and the craft. Project Crew closes that gap.
 
-One command, `/crew-setup`, gives any repo:
+One command, `/crew-setup`, gives any repo, or any folder of work:
 
 - **A brain:** the project's current state, decisions, meetings and your daily log, in its own `crew-knowledge/` folder. It can learn from the team's existing docs without moving them. Every session starts briefed from it.
 - **A crew:** a main agent your sessions start as, a tech lead, a product agent, a builder for each part of the code, a code reviewer, a security reviewer, a QA engineer and a DevOps engineer. Each has its own skills, model and limits, and none of them judges its own work.
 - **A guard:** code that runs before every action and blocks the risky ones, like reading secrets or pushing to a protected branch.
 
 The crew prepares, builds and reviews. People decide.
+
+- **For more than code.** Setup asks what the folder is for and installs the crew for it: `software`, `business`, `school` or `personal`. Each kind is one folder in the kit, so a copy can keep only the kinds it needs.
+- **Cost is handled.** Each member runs on the model its job needs, and long sessions are summarised with what matters kept. One setting changes it: economy, balanced or quality.
+- **One standard for many teams.** A company can add its own rules and guard on top, for every team at once.
 
 ## Start here (10 minutes)
 
@@ -29,15 +33,15 @@ Teammates install the kit and run `/crew-setup` in the same project. It sees the
 
 ## Safe to try
 
-- **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
-- **One file of yours changes.** `.claude/settings.json` gets the crew's hooks, and a copy of the file as it was is kept.
+- **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
+- **One file of yours changes.** `.claude/settings.json` gets the crew's hooks and one or two session limits, and a copy of the file as it was is kept.
 - **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `./install.sh --uninstall` removes the kit from your computer.
 
 ## Read more
 
 | Doc | For |
 |---|---|
-| [docs/guide.md](docs/guide.md) | How it works: the brain, the crew, skills, standards, the guard, upgrades |
+| [docs/guide.md](docs/guide.md) | How it works: the brain, the kinds of crew, skills, standards, the guard, cost, a company's layer, upgrades |
 | [docs/commands.md](docs/commands.md) | Every command, with an example |
 | [docs/faq.md](docs/faq.md) | Common questions |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
@@ -48,4 +52,4 @@ Run `/crew-update` in a project. It checks for a newer kit, shows what's new, up
 
 ## Contributing
 
-Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack, a skill or a new kind of crew, see [skill/packs/README.md](skill/packs/README.md), [skill/crew-skills/README.md](skill/crew-skills/README.md) and [skill/crews/README.md](skill/crews/README.md).
+Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack, a skill or a new kind of crew, see [skill/crews/software/packs/README.md](skill/crews/software/packs/README.md), [skill/crews/software/skills/README.md](skill/crews/software/skills/README.md) and [skill/crews/README.md](skill/crews/README.md). For a company's own rules, see [skill/company-example/README.md](skill/company-example/README.md).

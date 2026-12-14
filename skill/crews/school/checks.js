@@ -35,5 +35,5 @@ module.exports = function schoolChecks({ check, read, project, env, spawnSync })
   check("a member can write materials and practice in the brain", decide("crew-materials", "crew-knowledge/current/materials/maths/quadratics-summary.md").permissionDecision === "allow" && decide("crew-examiner", "crew-knowledge/current/practice/2026-12-11-maths-quadratics.md").permissionDecision === "allow", "blocked");
 
   const list = spawnSync("node", [p(".claude/crew/tools/crew-list.js"), "--project", project], { encoding: "utf8", env }).stdout;
-  check("the crew list shows three members", (list.match(/^crew-\S+ +\S/gm) || []).length === 3 && /^crew-main +Main session/m.test(list), list);
+  check("the crew list shows three members", (list.match(/^crew-\S+ +\S/gm) || []).length === 3 && /^crew-main +Main session/m.test(list) && !/crew-study/.test(list), list);
 };

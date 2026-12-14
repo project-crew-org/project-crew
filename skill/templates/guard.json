@@ -1,11 +1,5 @@
 {
   "enabled": true,
-  "protectedBranches": [
-    "main",
-    "master",
-    "develop",
-    "release/*"
-  ],
   "secretPaths": [
     ".env",
     ".env.*",
@@ -47,135 +41,9 @@
   "crewDefinitionPaths": [
     ".claude/agents/**",
     ".claude/skills/**",
-    ".claude/rules/crew.md"
+    ".claude/rules/crew*.md"
   ],
-  "agentRules": {
-    "tech-lead": {
-      "writeOnly": [
-        "{{brainDir}}/**"
-      ]
-    },
-    "product": {
-      "writeOnly": [
-        "{{brainDir}}/**"
-      ]
-    },
-    "security": {
-      "writeOnly": [
-        "{{brainDir}}/**"
-      ]
-    },
-    "reviewer": {
-      "writeOnly": [
-        "{{brainDir}}/**"
-      ]
-    },
-    "qa": {
-      "writeOnly": [
-        "{{brainDir}}/**",
-        "**/src/test/**",
-        "**/test/**",
-        "**/tests/**",
-        "**/__tests__/**",
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/*Test.java",
-        "**/*IT.java",
-        "**/*_test.go",
-        "**/test_*.py",
-        "**/*_test.py",
-        "**/*.tftest.hcl"
-      ]
-    },
-    "devops": {
-      "writeOnly": [
-        "{{brainDir}}/**",
-        "Jenkinsfile*",
-        "**/Jenkinsfile*",
-        ".github/**",
-        ".gitlab-ci.yml",
-        "**/.gitlab-ci.yml",
-        "azure-pipelines*.yml",
-        ".buildkite/**",
-        "**/*pipeline*.yml",
-        "**/*pipeline*.yaml",
-        "**/ci/**",
-        "**/Dockerfile*",
-        "**/docker-compose*.yml",
-        "**/docker-compose*.yaml",
-        "**/helm/**",
-        "**/charts/**",
-        "**/k8s/**",
-        "**/deploy/**",
-        "**/application*.yml",
-        "**/application*.yaml",
-        "**/application*.properties"
-      ]
-    }
-  },
+  "agentRules": {},
   "blockedCommands": [],
-  "deployCommands": [
-    "kubectl apply",
-    "kubectl create",
-    "kubectl delete",
-    "kubectl replace",
-    "kubectl patch",
-    "kubectl scale",
-    "kubectl rollout",
-    "kubectl set",
-    "kubectl edit",
-    "kubectl drain",
-    "helm install",
-    "helm upgrade",
-    "helm rollback",
-    "helm uninstall",
-    "helm delete",
-    "terraform apply",
-    "terraform destroy",
-    "terraform import",
-    "tofu apply",
-    "tofu destroy",
-    "argocd app sync",
-    "argocd app rollback",
-    "argocd app delete",
-    "spin pipeline execute",
-    "gh workflow run",
-    "gh release create",
-    "mvn deploy",
-    "mvnw deploy",
-    "gradle publish",
-    "gradlew publish",
-    "npm publish",
-    "docker push",
-    "podman push"
-  ],
-  "mcp": {
-    "block": [
-      "merge",
-      "approve",
-      "decline",
-      "delete",
-      "remove"
-    ],
-    "ask": [
-      "create",
-      "update",
-      "add",
-      "comment",
-      "post",
-      "edit",
-      "transition",
-      "assign",
-      "upload",
-      "put",
-      "patch",
-      "set",
-      "move",
-      "link",
-      "publish",
-      "write",
-      "reply"
-    ]
-  },
   "notes": "Changes to this file are made by a person. The guard blocks agents from editing it."
 }

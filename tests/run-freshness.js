@@ -3,6 +3,7 @@
 // expiry, the session brief, the report tool, and the team's settings file.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -28,7 +29,7 @@ check("a mark under the title covers every section without its own", inherit[0].
 
 const withRef = F.sectionsOf("## Orders\nCovers: `svc/**`. Verified: 2026-12-11 (develop 5961649).\n");
 check("reads what a section was checked against: branch and commit", withRef[0].verified === "2026-12-11" && withRef[0].ref === "develop 5961649", JSON.stringify(withRef[0]));
-const verifyCmd = fs.readFileSync(path.join(kit, "commands/verify.md"), "utf8");
+const verifyCmd = fs.readFileSync(path.join(kit, "crews/software/commands/verify.md"), "utf8");
 check("/crew-verify fetches first, writes the commit into the mark, and only applies what was approved", /fetch the base branch/.test(verifyCmd) && /Verified: <today> \(<branch> <commit>\)/.test(verifyCmd) && /Apply\*\* only what was approved/.test(verifyCmd), "verify.md");
 check("/crew-verify agents propose only, counts become rules, personal details are flagged, no tables", /Propose only: write nothing, not even the CHANGELOG/.test(verifyCmd) && /exact count that changes with every commit/.test(verifyCmd) && /Personal details found/.test(verifyCmd) && /never as a table/.test(verifyCmd), "verify.md");
 check("/crew-verify with no input checks only what changed or expired, and stops in one line when nothing did", /\*\*Nothing:\*\* only the sections the freshness report flags as changed or expired/.test(verifyCmd) && /start no agents\. Show what the script printed, as it is, and stop/.test(verifyCmd) && /\*\*`all`:\*\* also the files that have no mark yet/.test(verifyCmd), "verify.md");
@@ -37,11 +38,12 @@ check("/crew-verify reads the short freshness report, not every section", /Don't
 const routerDoc = fs.readFileSync(path.join(kit, "SKILL.md"), "utf8");
 check("every command keeps what it shows short, and says once that the crew is working", /in at most 15 lines unless the command sets another shape/.test(routerDoc) && /Don't post an update each time one finishes/.test(routerDoc), "SKILL.md");
 const capped = ["setup", "study", "verify", "review", "build", "prep", "spec", "learn", "remediate"];
-const uncapped = capped.filter((c) => !/in at most \d+ lines/.test(fs.readFileSync(path.join(kit, "commands", `${c}.md`), "utf8")));
+const uncapped = capped.filter((c) => !/in at most \d+ lines/.test(fs.readFileSync(c === "setup" ? path.join(kit, "commands/setup.md") : path.join(kit, "crews/software/commands", `${c}.md`), "utf8")));
 check("each command that reports a result says how short the result must be", uncapped.length === 0, uncapped.join(", "));
-const studyCmd = fs.readFileSync(path.join(kit, "commands/study.md"), "utf8");
+const studyCmd = fs.readFileSync(path.join(kit, "crews/software/commands/study.md"), "utf8");
 check("/crew-study saves the full report in the brain and asks once", /Save the full report\*\* to `<brainDir>\/current\/work\/onboarding\/<YYYY-MM-DD>-study\.md`/.test(studyCmd) && /\*\*Ask once\*\*, with one AskUserQuestion call of at most three questions/.test(studyCmd), "study.md");
-const setupCmd = fs.readFileSync(path.join(kit, "commands/setup.md"), "utf8");
+// Setup is in two parts: the steps every kind shares, and what the software kind adds.
+const setupCmd = fs.readFileSync(path.join(kit, "commands/setup.md"), "utf8") + fs.readFileSync(path.join(kit, "crews/software/setup.md"), "utf8");
 check("/crew-setup shows the plan as a few plain lines and saves every choice in the brain", /Show the plan in at most 15 lines, as plain lines and never as a table/.test(setupCmd) && /current\/work\/onboarding\/setup-choices\.md/.test(setupCmd), "setup.md");
 
 // ---- a project: the brain at the root, the code in its own repo
@@ -107,7 +109,7 @@ write(calm, "src/a.js", "1;\n");
 const allFresh = briefTool(calm, "2026-12-11");
 check("the brief report is two lines when nothing changed: all fresh, and how to mark the rest", allFresh.trim() === "Every marked section is fresh (1 section). Nothing to check.\n1 file has no mark yet. To check and mark them: /crew-verify all", allFresh);
 const verifySc = fs.readFileSync(path.join(kit, "crews/software/shortcuts/crew-verify/SKILL.md"), "utf8");
-check("/crew-verify runs the brief report before the model reads it, and stops there when all is fresh", /^!`node ~\/\.claude\/skills\/crew\/scripts\/tools\/freshness\.js --brief/m.test(verifySc) && /Use no tools and start no agents/.test(verifySc) && /read `~\/\.claude\/skills\/crew\/commands\/verify\.md` again, even if you read it earlier in this session/.test(verifySc), verifySc);
+check("/crew-verify runs the brief report before the model reads it, and stops there when all is fresh", /^!`node ~\/\.claude\/skills\/crew\/scripts\/tools\/freshness\.js --brief/m.test(verifySc) && /Use no tools and start no agents/.test(verifySc) && /read `~\/\.claude\/skills\/crew\/crews\/software\/commands\/verify\.md` again, even if you read it earlier in this session/.test(verifySc), verifySc);
 
 // ---- an older brain with no marks at all
 const old = path.join(tmp, "old");

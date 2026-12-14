@@ -10,7 +10,7 @@ No. The brief is a short start-of-session summary. The brain keeps everything, a
 No. The crew keeps its own brain in `crew-knowledge/`. It reads the team documents you choose at setup and writes short facts with a link to the source (`crew-knowledge/current/sources.md` lists them). `/crew-study --refresh` reads them again when they change.
 
 **What does setup change in my project?**
-It adds files only in places with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew.md`. The one file of yours it edits is `.claude/settings.json`, to add its hooks, and it keeps a copy of the file as it was. `CLAUDE.md`, `.gitignore` and your own agents, skills and rules are not touched.
+It adds files only in places with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. The one file of yours it edits is `.claude/settings.json`, to add its hooks and one or two session limits where you have none, and it keeps a copy of the file as it was. `CLAUDE.md`, `.gitignore` and your own agents, skills and rules are not touched.
 
 **What is shared with my team?**
 The brain, the crew, the guard and the hooks are meant to be committed. Your daily log, your writing style and the audit log are gitignored and stay with you.
@@ -24,14 +24,23 @@ Run the command yourself, outside the crew. If the rule is wrong for your team, 
 **How do I change how an agent works for my team?**
 Write it in the agent's **Team notes** section in `.claude/agents/crew/<name>.md`, in the team charter or in team standards. Upgrades keep all three. Don't edit the rest of the agent or the crew's skills: upgrades refresh them.
 
+**Is it only for code?**
+No. Setup asks what the folder is for. The kit has a crew for code, one for business work, one for school study and one for a person's own life. Each has its own members, brain layout and commands. The business and personal crews are first versions.
+
+**We are a company with many teams. Can we set rules for all of them?**
+Yes. Put a `skill/company/` folder in your company's copy of the kit: rules, guard rules, standards and default settings. Every project gets them at setup and every upgrade refreshes them. A team can add to the company's guard and cannot take from it. See `skill/company-example/`.
+
+**We only write code. Do we carry the other crews around?**
+No. Each kind of crew is one folder in `skill/crews/`. Delete the ones you don't want from your copy of the kit and nothing else changes.
+
 **Does it work on my stack?**
 Yes. Stack packs know Java (Maven, Gradle), Node, Python, Go and Terraform. For anything else, setup still creates a builder and asks you how a change is checked and what must never run.
 
 **How do I add a stack or a skill?**
-A stack is one file in `skill/packs/`. A skill is a folder in `skill/crew-skills/`. Both have a short guide in their folder. Open a pull request.
+A stack is one file in `skill/crews/software/packs/`. A skill is a folder in a crew's `skills/` folder, for example `skill/crews/software/skills/`. Both have a short guide in their folder. Open a pull request.
 
 **Does the crew cost a lot of tokens?**
-Each crew member runs in its own context and returns a short summary. Its core skills are loaded at start, so they are kept short. The tech lead, product, the reviewer and security use Opus. The builders, qa and devops use Sonnet. Simple commands cost little: `/crew-list` is a script whose output the model only shows, and `/crew-help`, `/crew-guard` and `/crew-audit` run on Haiku in a separate context. Your own session never changes model, so its prompt cache stays warm.
+Each crew member runs in its own context and returns a short summary. Its core skills are loaded at start, so they are kept short. The tech lead, product, the reviewer and security use Opus. The builders, qa and devops use Sonnet. Simple commands cost little: `/crew-list` is a script whose output the model only shows, and `/crew-help`, `/crew-guard` and `/crew-audit` run on Haiku in a separate context. Your own session never changes model, so its prompt cache stays warm. The kit also picks each member's model and sets when a long session is summarised. One setting, `models.profile` in `.claude/crew/settings.json`, moves all of it between `economy`, `balanced` and `quality`.
 
 **Why does my session say it's crew-main?**
 Sessions in a crew project start as crew-main, the crew's main agent: Claude Code with the crew's skills and playbook built in. To use plain Claude Code in that project, remove `"agent": "crew-main"` from `.claude/settings.json`.

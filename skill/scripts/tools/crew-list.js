@@ -76,7 +76,9 @@ function list(project) {
       studied,
     };
   });
-  return { project: cfg.projectName || path.basename(project), version, kitVersion: installedKitVersion(), brain, members };
+  return { project: cfg.projectName || path.basename(project), version, kitVersion: installedKitVersion(), brain, profile: C.loadSettings(project).models.profile,
+    // Study notes belong to a crew that has a study command. Other kinds get no hint about it.
+    canStudy: !Array.isArray(cfg.crewCommands) || cfg.crewCommands.includes("study"), members };
 }
 
 // What a member may change, in a few words.
@@ -92,7 +94,7 @@ function shortChange(m) {
 function renderShort(r) {
   if (!r.members.length) return "Project Crew isn't set up here yet. Run /crew-setup first.";
   const width = Math.max(...r.members.map((m) => m.name.length));
-  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/)`, ""];
+  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/, ${r.profile} profile)`, ""];
   for (const m of r.members) {
     if (!m.found) { lines.push(`${m.name.padEnd(width)}  agent file missing in .claude/agents/crew/`); continue; }
     lines.push(`${m.name.padEnd(width)}  ${m.role}, ${m.model}. May change: ${shortChange(m)}${/line/.test(m.teamNotes) ? `. Team notes: ${m.teamNotes}` : ""}`);
@@ -102,7 +104,7 @@ function renderShort(r) {
 
 function hints(r, short) {
   const out = [];
-  const unstudied = r.members.filter((m) => m.found && !m.studied).map((m) => m.name);
+  const unstudied = r.canStudy ? r.members.filter((m) => m.found && !m.studied).map((m) => m.name) : [];
   if (unstudied.length === r.members.length && unstudied.length > 1) out.push("Nobody has studied the project yet. Run: /crew-study");
   else if (unstudied.length) out.push(`No study notes yet for ${unstudied.join(", ")}. Run: /crew-study ${unstudied.join(" ")}`);
   if (r.kitVersion && r.version !== "unknown" && newer(r.kitVersion, r.version)) out.push(`A newer kit is installed (${r.kitVersion}). Run: /crew-setup --upgrade`);
@@ -112,13 +114,13 @@ function hints(r, short) {
 
 function render(r) {
   if (!r.members.length) return "Project Crew isn't set up here yet. Run /crew-setup first.";
-  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/)`, ""];
+  const lines = [`The crew of ${r.project} (kit ${r.version}, brain ${r.brain}/, ${r.profile} profile)`, ""];
   for (const m of r.members) {
     if (!m.found) { lines.push(`${m.name}: agent file missing in .claude/agents/crew/`, ""); continue; }
     lines.push(`${m.name}  ${m.role}, ${m.model}`);
     lines.push(`  Skills${m.builtIn ? " (written into its instructions)" : ""}: ${m.preloaded.join(", ") || "none"}${m.onDemand.length ? `; on demand: ${m.onDemand.join(", ")}` : ""}`);
     lines.push(`  May change: ${m.mayChange}`);
-    lines.push(`  Team notes: ${m.teamNotes}. Study notes: ${m.studied ? `updated ${m.studied}` : "not yet"}`);
+    lines.push(`  Team notes: ${m.teamNotes}.${r.canStudy ? ` Study notes: ${m.studied ? `updated ${m.studied}` : "not yet"}` : ""}`);
     lines.push("");
   }
   return (lines.join("\n").trimEnd() + hints(r, false)).trimEnd();

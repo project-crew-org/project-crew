@@ -51,7 +51,7 @@ for (const kind of kinds) {
   const shortcuts = fs.existsSync(own("shortcuts")) ? fs.readdirSync(own("shortcuts")).sort() : [];
   check(`${kind}: one shortcut per command, no extras`, JSON.stringify(shortcuts) === JSON.stringify(def.commands.map((c) => `crew-${c}`).sort()), `${shortcuts} vs ${def.commands}`);
   for (const c of def.commands) {
-    const doc = fs.existsSync(own(`commands/${c}.md`)) ? own(`commands/${c}.md`) : path.join(kit, "commands", `${c}.md`);
+    const doc = own(`commands/${c}.md`);
     const sc = read(own(`shortcuts/crew-${c}/SKILL.md`)) || "";
     const fm = (sc.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
     const desc = (fm.match(/^description: (.*)$/m) || [])[1] || "";
@@ -59,7 +59,7 @@ for (const kind of kinds) {
   }
 
   // ---- skills
-  const skillsDir = fs.existsSync(own("skills")) ? own("skills") : path.join(kit, "crew-skills");
+  const skillsDir = own("skills");
   const catalog = (JSON.parse(read(path.join(skillsDir, "catalog.json")) || "{}").skills) || {};
   for (const [name, entry] of Object.entries(catalog)) {
     const text = read(path.join(skillsDir, name, "SKILL.md")) || "";

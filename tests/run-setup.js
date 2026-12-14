@@ -2,6 +2,7 @@
 // Tests for crew-setup.js: fresh setup, re-run safety, settings merge, adopting a brain, join mode.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -47,7 +48,7 @@ check("conventions copied", ["voice.md", "ways-of-working.md", "review-format.md
 check("four agents, each named crew-*, in the crew's own agents folder", ["crew-tech-lead", "crew-java-backend", "crew-security", "crew-qa"].every((a) => read(fresh, `.claude/agents/crew/${a}.md`)) && /^name: crew-java-backend$/m.test(read(fresh, ".claude/agents/crew/crew-java-backend.md")) && /^name: crew-qa$/m.test(read(fresh, ".claude/agents/crew/crew-qa.md")), "agents");
 check("hooks and tools copied", ["hooks/guard.js", "hooks/audit.js", "lib/common.js", "tools/audit-report.js", "VERSION"].every((f) => read(fresh, ".claude/crew/" + f)), "runtime");
 const settings = JSON.parse(read(fresh, ".claude/settings.json"));
-check("settings.json gets the 8 crew hook events and nothing else", Object.keys(settings.hooks).length === 8 && Object.keys(settings).join(",") === "hooks", JSON.stringify(Object.keys(settings)));
+check("settings.json gets the 9 crew hook events and the session limit of the balanced profile, and nothing else", Object.keys(settings.hooks).length === 9 && Object.keys(settings).join(",") === "hooks,autoCompactWindow" && settings.autoCompactWindow === 200000 && /compact\.js/.test(settings.hooks.PreCompact[0].hooks[0].command), JSON.stringify(Object.keys(settings)));
 const guard = JSON.parse(read(fresh, ".claude/crew/guard.json"));
 check("guard rules filled for this brain, under each member's own name", guard.agentRules["crew-security"].writeOnly[0] === "knowledge/**" && !guard.agentRules.security, JSON.stringify(guard.agentRules));
 const rules = read(fresh, ".claude/rules/crew.md") || "";
@@ -154,6 +155,33 @@ check("join: the first person's layer is untouched", /Joined the crew/.test(read
 const notSetUp = tmp("crew-none-");
 r = run("join", notSetUp, joinSpec);
 check("join without a crew says so", r.code === 1 && /No crew here yet/.test(r.out), r.out);
+
+// ---------- cost and speed: one profile sets each member's model and the session limits
+const modelOf = (root, name) => ((read(root, `.claude/agents/crew/${name}.md`) || "").match(/^model: (.*)$/m) || [])[1];
+check("balanced: each member runs on the model its job was designed for", modelOf(fresh, "crew-tech-lead") === "opus" && modelOf(fresh, "crew-java-backend") === "sonnet" && modelOf(fresh, "crew-qa") === "sonnet", modelOf(fresh, "crew-tech-lead"));
+const teamFile = path.join(fresh, ".claude/crew/settings.json");
+const setTeam = (change) => { const t = JSON.parse(fs.readFileSync(teamFile, "utf8")); change(t); fs.writeFileSync(teamFile, JSON.stringify(t, null, 2) + "\n"); };
+const freshSettings = () => JSON.parse(read(fresh, ".claude/settings.json"));
+const freshManifest = () => JSON.parse(read(fresh, ".claude/crew/manifest.json"));
+check("the team's settings have the profile, and the manifest records the limit the kit set", JSON.parse(read(fresh, ".claude/crew/settings.json")).models.profile === "balanced" && freshManifest().settings.tuning.autoCompactWindow === 200000, JSON.stringify(freshManifest().settings));
+setTeam((t) => { t.models.profile = "economy"; t.models.members = { qa: "haiku" }; });
+r = run("apply", fresh, baseSpec);
+check("economy: the members that judge and plan move to sonnet, the others stay", modelOf(fresh, "crew-tech-lead") === "sonnet" && modelOf(fresh, "crew-security") === "sonnet" && modelOf(fresh, "crew-java-backend") === "sonnet", r.out);
+check("one member's model can be set by name, with or without the crew- prefix", modelOf(fresh, "crew-qa") === "haiku", modelOf(fresh, "crew-qa"));
+check("economy: sessions are summarised sooner and command output is shorter", freshSettings().autoCompactWindow === 120000 && freshSettings().bashOutputMaxChars === 20000 && freshManifest().settings.tuning.bashOutputMaxChars === 20000, JSON.stringify(freshSettings()));
+// The team sets a limit of its own: from then on it is theirs.
+const own = freshSettings(); own.autoCompactWindow = 300000; fs.writeFileSync(path.join(fresh, ".claude/settings.json"), JSON.stringify(own, null, 2) + "\n");
+setTeam((t) => { t.models.profile = "quality"; t.models.members = {}; });
+r = run("apply", fresh, baseSpec);
+check("quality: the members that do the work move to opus", modelOf(fresh, "crew-java-backend") === "opus" && modelOf(fresh, "crew-qa") === "opus" && modelOf(fresh, "crew-tech-lead") === "opus", r.out);
+check("quality: the kit takes back the limits it set, and leaves the one the team changed", freshSettings().autoCompactWindow === 300000 && !("bashOutputMaxChars" in freshSettings()) && JSON.stringify(freshManifest().settings.tuning) === "{}", JSON.stringify(freshSettings()));
+setTeam((t) => { t.models.profile = "balanced"; t.session.tune = false; });
+r = run("apply", fresh, baseSpec);
+check("a team can tell the kit to set no session limits at all", freshSettings().autoCompactWindow === 300000 && Object.keys(freshSettings()).sort().join(",") === "autoCompactWindow,hooks" && modelOf(fresh, "crew-java-backend") === "sonnet", JSON.stringify(Object.keys(freshSettings())));
+check("the main session has no model line: it keeps the model the person chose", !/^model:/m.test((read(path.join(__dirname, ".."), "skill/crews/software/templates/agents/crew-main.md") || "").split("\n---\n")[0]), "crew-main has a model");
+const asked = tmp("crew-profile-");
+r = run("apply", asked, Object.assign({}, baseSpec, { profile: "economy" }));
+check("a profile chosen at setup is saved for the team and applied", JSON.parse(read(asked, ".claude/crew/settings.json")).models.profile === "economy" && modelOf(asked, "crew-tech-lead") === "sonnet" && JSON.parse(read(asked, ".claude/settings.json")).autoCompactWindow === 120000, r.out);
 
 const failed = results.filter((x) => !x).length;
 console.log(`\n${results.length - failed}/${results.length} passed.`);

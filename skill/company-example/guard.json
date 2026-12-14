@@ -1,0 +1,11 @@
+{
+  "notes": "What the company's guard blocks in every project, on top of the kit's defaults and the team's own guard.json. List only what you add. A team can add more; it cannot take from this.",
+  "protectedBranches": ["production", "hotfix/*"],
+  "secretPaths": ["*.kdbx", "**/customer-exports/**"],
+  "secretAllow": [],
+  "blockedCommands": [
+    { "command": "terraform destroy", "why": "Removing infrastructure is done by a person, with a second person watching." }
+  ],
+  "deployCommands": [],
+  "mcp": { "block": ["archive"], "ask": [] }
+}

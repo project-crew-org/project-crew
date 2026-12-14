@@ -4,6 +4,7 @@
 // was touched apart from settings.json, then uninstalls and checks the project is exactly as it was, plus the brain.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -93,7 +94,7 @@ const agentFiles = fs.readdirSync(path.join(shop, ".claude/agents/crew"));
 check("every crew agent is named crew-* in its file name and its own name line", agentFiles.length === ROSTER.length && agentFiles.every((f) => /^crew-/.test(f) && new RegExp(`^name: ${f.replace(/\.md$/, "")}$`, "m").test(read(shop, `.claude/agents/crew/${f}`))), agentFiles.join(", "));
 check("the project's own qa agent and the crew's crew-qa sit side by side", /Our own qa agent/.test(read(shop, ".claude/agents/qa.md")) && /^name: crew-qa$/m.test(read(shop, ".claude/agents/crew/crew-qa.md")), "clash");
 const merged = JSON.parse(read(shop, ".claude/settings.json"));
-check("settings.json keeps everything of the project's, and gains only hooks and the session agent", merged.model === "opus" && same(merged.permissions, { allow: ["Bash(npm test:*)"], deny: ["Read(./prod.yml)"] }) && merged.hooks.PreToolUse[0].hooks[0].command === "our-own-check.sh" && merged.agent === "crew-main" && same(Object.keys(merged).sort(), ["agent", "hooks", "model", "permissions"]), JSON.stringify(Object.keys(merged)));
+check("settings.json keeps everything of the project's, and gains only hooks, the session agent and one session limit", merged.model === "opus" && same(merged.permissions, { allow: ["Bash(npm test:*)"], deny: ["Read(./prod.yml)"] }) && merged.hooks.PreToolUse[0].hooks[0].command === "our-own-check.sh" && merged.agent === "crew-main" && same(Object.keys(merged).sort(), ["agent", "autoCompactWindow", "hooks", "model", "permissions"]), JSON.stringify(Object.keys(merged)));
 check("the settings file as it was is saved inside the crew's own folder", read(shop, ".claude/crew/backups/.claude/settings.json.before-crew") === ownSettings, "no copy");
 const ignored = (rel) => spawnSync("git", ["-C", shop, "check-ignore", "-q", rel]).status === 0;
 check("git ignores each person's files and the crew's local files, with no line added to the project's .gitignore", ignored("crew-knowledge/personal/sam/daily.md") && ignored(".claude/crew/state/me.json") && ignored(".claude/crew/backups/.claude/settings.json.before-crew") && !ignored(".claude/crew/guard.json") && !ignored("crew-knowledge/START-HERE.md") && !ignored(".claude/agents/crew/crew-qa.md"), "ignore rules");

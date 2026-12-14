@@ -4,7 +4,7 @@
   "secretPaths": [".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "id_ecdsa*", "credentials", "credentials.*", ".netrc", ".git-credentials", "~/.aws/**", "~/.ssh/**"],
   "secretAllow": [".env.example", "*.pub"],
   "selfProtectedPaths": [".claude/settings.json", ".claude/settings.local.json", ".claude/crew/**", ".mcp.json"],
-  "crewDefinitionPaths": [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew.md"],
+  "crewDefinitionPaths": [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew*.md"],
   "agentRules": {
     "materials": { "writeOnly": ["{{brainDir}}/**"] },
     "examiner": { "writeOnly": ["{{brainDir}}/**"] }

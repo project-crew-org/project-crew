@@ -26,7 +26,7 @@ Skills hold expertise that is true on any team. What is specific to one team goe
 
 ## Add a skill
 
-1. Create `crew-skills/crew-<name>/SKILL.md` with `name` and `description` frontmatter. The description says what the skill does and when to use it ("Use when ...").
+1. Create `skills/crew-<name>/SKILL.md` in this folder with `name` and `description` frontmatter. The description says what the skill does and when to use it ("Use when ...").
 2. Write the skill as steps, rules and one strong example, in the team voice: short, plain, no em dashes. Use `{{brainDir}}` for paths in the brain.
 3. Add `evals.md` with at least three scenarios: a prompt, and what a good answer must do. Include one where the skill should hold back (for example, refusing to decide for the team).
 4. Add it to `catalog.json` with its roles and load.

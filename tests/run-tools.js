@@ -2,6 +2,7 @@
 // Tests for the deterministic security tools: scan-secrets.js and deps.js.
 "use strict";
 
+require("./lib/needs")("software"); // this suite uses the software crew as its fixture
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -131,8 +132,8 @@ out = spawnSync("node", [path.join(tools, "changelog.js"), "Spec approved for or
 check("changelog: the command writes the brain's CHANGELOG", /## 2026-12-11\n- Spec approved for order search/.test(fs.readFileSync(path.join(clDir, "knowledge", "CHANGELOG.md"), "utf8")) && /Added to knowledge\/CHANGELOG\.md/.test(out.stdout), out.stdout + out.stderr);
 
 // ---- /crew-coach keeps people matters out of the project
-const coachCmd = fs.readFileSync(path.join(kitRoot(), "commands", "coach.md"), "utf8");
-const coachGuide = fs.readFileSync(path.join(kitRoot(), "coach", "manager-coach.md"), "utf8");
+const coachCmd = fs.readFileSync(path.join(kitRoot(), "crews", "software", "commands", "coach.md"), "utf8");
+const coachGuide = fs.readFileSync(path.join(kitRoot(), "crews", "software", "coach", "manager-coach.md"), "utf8");
 check("coach: no write-back, notes only on request in the personal folder", /No write-back for this command/.test(coachCmd) && /personal\/<id>\/coaching\//.test(coachCmd) && /Save notes only if the person asks/.test(coachCmd), coachCmd.slice(0, 200));
 check("coach: the guide has a privacy section and names no source", /^## Privacy/m.test(coachGuide) && !/course|school|study shows|research shows/i.test(coachGuide) && !/[\u2013\u2014]/.test(coachGuide), "guide");
 function kitRoot() { return path.resolve(__dirname, "..", "skill"); }

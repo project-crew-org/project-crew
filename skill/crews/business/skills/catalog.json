@@ -1,0 +1,11 @@
+{
+  "notes": "Skills of the business crew. roles maps a member's template (crew-main, researcher, writer, analyst, checker, or * for all) to how the skill loads: preload (in the agent from the start; keep it short) or on-demand (loaded with the Skill tool when needed). For crew-main, preloaded skills are written into its agent file.",
+  "skills": {
+    "crew-business-charter": { "roles": { "*": "preload" } },
+    "crew-business-desk": { "roles": { "crew-main": "preload" }, "playbook": true },
+    "crew-business-research": { "roles": { "researcher": "preload", "crew-main": "on-demand" }, "playbook": true },
+    "crew-business-writing": { "roles": { "writer": "preload", "crew-main": "on-demand" }, "playbook": true },
+    "crew-business-numbers": { "roles": { "analyst": "preload", "crew-main": "on-demand" }, "playbook": true },
+    "crew-business-checking": { "roles": { "checker": "preload", "crew-main": "on-demand" }, "playbook": true }
+  }
+}

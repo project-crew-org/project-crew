@@ -2,7 +2,7 @@
   "id": "software",
   "name": "Software development",
   "for": "A code project: plan, build, test, review and ship changes.",
-  "notes": "The first crew type, so its templates, skills and commands are the kit's shared ones (skill/templates, skill/crew-skills, skill/commands). Its roster is not fixed: setup builds it from the stack it finds. Only its command shortcuts live in this folder.",
+  "notes": "Its roster is not fixed: setup builds it from the stack it finds, with one builder per part of the code. Everything else about it is in this folder.",
   "roster": "detected",
   "commands": [
     "study",

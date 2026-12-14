@@ -1,6 +1,6 @@
 # Commands
 
-Type `/crew-` to see every command with what it does. Seven commands work in any folder: setup, update, uninstall, list, help, guard and audit. The rest belong to the project's crew and appear once setup has run there; the ones below are the software crew's. Each one also works as `/crew <command>`, for example `/crew-why` or `/crew why`. Run `/crew` on its own for the list. Nothing is pushed, posted, merged or committed by any command: that stays with you.
+Type `/crew-` to see every command with what it does. Seven commands work in any folder: setup, update, uninstall, list, help, guard and audit. The rest belong to the project's crew and appear once setup has run there; the ones below are the software crew's, and the other kinds are at the end. Each one also works as `/crew <command>`, for example `/crew-why` or `/crew why`. Run `/crew` on its own for the list. Nothing is pushed, posted, merged or committed by any command: that stays with you.
 
 ## Getting started
 
@@ -57,3 +57,45 @@ Type `/crew-` to see every command with what it does. Seven commands work in any
 | `/crew-help` | `/crew-help`, `/crew-help "I have a design review tomorrow"` | The commands by what you want to do, or the right command for a goal in plain words |
 | `/crew-guard` | `/crew-guard`, `/crew-guard test` | What the guard blocks and the last blocks. `test` runs every rule and shows the result. Nothing runs for real |
 | `/crew-audit` | `/crew-audit today`, `/crew-audit --agent qa` | What each crew member read, changed, ran and loaded, and what was blocked |
+
+## The other kinds of crew
+
+A folder shows only the commands of its own crew. `/crew-help` lists them there.
+
+### Business
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-start` | `/crew-start` | The crew learns what the business does, who it works with and what is on |
+| `/crew-brief` | `/crew-brief`, `/crew-brief week` | What is due, what is late, who you are waiting on, and what to do first |
+| `/crew-draft` | `/crew-draft "reply to Acme about the late delivery"` | The writer drafts an email, a proposal or a report. Checked before it goes outside. Never sent |
+| `/crew-research` | `/crew-research "what do others charge for delivery"` | Facts with a source and a date for each, and what could not be found |
+| `/crew-numbers` | `/crew-numbers "margin last quarter" sales.csv` | A figure from a file, with the working shown and what to be careful about |
+| `/crew-decide` | `/crew-decide "take on a second supplier"` | Real options, what is not known and a recommendation. Records the decision once you make it |
+| `/crew-meeting` | `/crew-meeting prep "Acme renewal"`, `/crew-meeting notes` | Prepares a meeting, or turns notes into decisions and actions with owners and dates |
+| `/crew-check` | `/crew-check proposal.md` | A verdict before something goes out: wrong facts, promises nobody made, confidential details |
+
+### School
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-start` | `/crew-start` | The crew learns the subjects, what is coming up and what feels hard |
+| `/crew-explain` | `/crew-explain "quadratic equations"` | One idea at a time, a worked example, then a question to check it landed |
+| `/crew-make` | `/crew-make flashcards "the French Revolution"` | A summary, flashcards or a study guide, from the student's own books and notes |
+| `/crew-quiz` | `/crew-quiz "quadratics"`, `/crew-quiz maths mock` | Practice questions, marked honestly, with what to practise next |
+| `/crew-check` | `/crew-check essay.md` | The student's own work checked: is it right, is anything missing, is it clear |
+| `/crew-plan` | `/crew-plan` | A plan for the week from the calendar and the weak spots |
+
+### Personal
+
+Most things need no command here: ask in plain words ("where can we go on Saturday", "when did we last see the dentist").
+
+| Command | Example | What it does |
+|---|---|---|
+| `/crew-start` | `/crew-start` | The crew gets to know you, your family and friends, and your work. Run it again any time to add more |
+| `/crew-today` | `/crew-today`, `/crew-today week` | What is coming up, from your calendar and the brain, what is late, and what to do first |
+| `/crew-about` | `/crew-about Priya`, `/crew-about` | Brings one person or one business into focus: what the crew knows and what is coming up for them. Then ask anything about them |
+| `/crew-plan` | `/crew-plan "trip in June"` | Steps with dates, what to decide, and costs marked paid, quoted or estimate |
+| `/crew-write` | `/crew-write "tell the teacher he is away on Monday"` | A letter, an email or a message in your own voice. An email is sent only after you say yes to the exact text |
+| `/crew-find` | `/crew-find "somewhere for dinner on Friday, the four of us"` | Options that fit you and your family, with sources and dates, and one pick |
+| `/crew-remember` | `/crew-remember "boiler serviced on 3 March"` | Keeps a fact about a person, a date, a place or an idea in the right file. Never keeps passwords or card numbers |

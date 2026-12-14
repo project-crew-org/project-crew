@@ -1,0 +1,9 @@
+{
+  "notes": "Skills of the personal crew. roles maps a member's template (crew-main, researcher, writer, or * for all) to how the skill loads: preload (in the agent from the start; keep it short) or on-demand (loaded with the Skill tool when needed). For crew-main, preloaded skills are written into its agent file.",
+  "skills": {
+    "crew-personal-charter": { "roles": { "*": "preload" } },
+    "crew-personal-helper": { "roles": { "crew-main": "preload" }, "playbook": true },
+    "crew-personal-finding": { "roles": { "researcher": "preload", "crew-main": "on-demand" }, "playbook": true },
+    "crew-personal-writing": { "roles": { "writer": "preload", "crew-main": "on-demand" }, "playbook": true }
+  }
+}
