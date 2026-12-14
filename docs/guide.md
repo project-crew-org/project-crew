@@ -139,7 +139,7 @@ The kit sets this up, so a team does not have to think about it. One setting, `m
 - `models.members` sets one member's model whatever the profile, for example `"crew-qa": "opus"`.
 - The session limits are `autoCompactWindow` and `bashOutputMaxChars` in `.claude/settings.json`. The kit sets one only where you have no value of your own, remembers what it set, and takes it back on uninstall. `session.tune: false` tells it to set none.
 - When a long session is summarised, a hook tells the summary what to keep (what you asked for and approved, decisions, the task in hand) and what to drop (file contents that can be read again). The crew's rules are loaded again afterwards.
-- A change takes effect after `/crew-setup --upgrade`, in a new session.
+- A change takes effect after `/crew-setup --upgrade`, once Claude Code has been closed and opened again.
 
 ## A company's layer
 

@@ -12,6 +12,12 @@ How it is built:
 
 This is a first version. Expect to adjust it after the first weeks of use.
 
+## From a phone
+
+The crew runs on the person's computer. To use it from a phone, run `claude remote-control` in the folder and leave it running, then open the session in the Claude app's Code tab. The computer has to be on and awake: a desktop computer that stays on works best, or the laptop left open when needed.
+
+Running it in the cloud, with no computer on, would mean putting this folder in a hosted repository. It holds a person's private life, so the kit does not support that for now.
+
 It is set up with `/crew-setup` in a folder that is not a code project. See `setup.md` here for how setup goes, and `help.md` for its commands.
 
 | Part | Where |

@@ -33,6 +33,12 @@ Yes. Put a `skill/company/` folder in your company's copy of the kit: rules, gua
 **We only write code. Do we carry the other crews around?**
 No. Each kind of crew is one folder in `skill/crews/`. Delete the ones you don't want from your copy of the kit and nothing else changes.
 
+**Can I use the crew from my phone?**
+Yes, through Remote Control, which is part of Claude Code. The crew runs on your computer and the Claude app on your phone shows it (the Code tab). In the crew's folder, run `claude remote-control` and leave it running, or switch on "Enable Remote Control for all sessions" in `/config`. The computer has to be on and awake: a desktop computer that stays on works best, or leave the laptop open when you need it. It reconnects by itself after sleep.
+
+**Why not run it in the cloud, so no computer has to be on?**
+A cloud session needs the folder in a hosted repository. For a personal or business folder that means your private information leaves your computer, so the kit does not support it for now. We will come back to this.
+
 **Does it work on my stack?**
 Yes. Stack packs know Java (Maven, Gradle), Node, Python, Go and Terraform. For anything else, setup still creates a builder and asks you how a change is checked and what must never run.
 

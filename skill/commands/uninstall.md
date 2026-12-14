@@ -24,7 +24,7 @@ Get the approval without a question dialog: a dialog would cover the plan. Make 
 2. Check: `.claude/crew/` and `.claude/agents/crew/` are gone, and `.claude/settings.json` (if it still exists) has no command that runs `.claude/crew/hooks/`.
 3. Tell the person, short:
    - What was removed and what was kept (the script's last lines).
-   - "Start a new session. This one still has the crew loaded, and its hooks no longer exist."
+   - "Quit Claude Code and open it again. This session still runs as the crew's main agent, and `/clear` does not change that."
    - The kit is still installed for them. To remove it too:
 
      ```bash

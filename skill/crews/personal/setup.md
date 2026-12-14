@@ -29,7 +29,7 @@ The script prints the lines to show, including this crew's own: what it keeps, w
 
 The choices file goes to `<brainDir>/current/setup-choices.md`.
 
-Tell the person, in at most 8 lines: the crew is set up, start a new session, then run `/crew-start`. Mention that this folder is about their life, so it should not go into a shared repository or drive, and that a folder with scans of ID papers, bank statements or medical records can be closed to the crew by adding it to `secretPaths` in `.claude/crew/guard.json`.
+Tell the person, in at most 8 lines: the crew is set up, start a new session, then run `/crew-start`. Mention that this folder is about their life, so it should not go into a shared repository or drive, that it can be used from a phone with `claude remote-control` while this computer is on, and that a folder with scans of ID papers, bank statements or medical records can be closed to the crew by adding it to `secretPaths` in `.claude/crew/guard.json`.
 
 ## Upgrade
 

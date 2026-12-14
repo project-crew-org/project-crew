@@ -25,7 +25,7 @@ The crew prepares, builds and reviews. People decide.
    ./install.sh
    ```
 2. **Set up your project.** Open a Claude session in the project and run `/crew-setup`. It reads the repo, picks the recommended defaults, shows exactly what it will write and where to change each choice later, and writes nothing until you say yes.
-3. **Start a new session.** The crew loads when a session starts.
+3. **Quit Claude Code and open it again in the project.** Your session becomes the crew's main agent only when Claude Code starts; `/clear` is not enough.
 4. **Let the crew learn the project.** Run `/crew-study`. Each crew member studies the code for its role, like a new hire in their first days.
 5. **Use it.** Type `/crew-` to see every command, or ask `/crew-help` what to run. Try `/crew-why <a decision>`, `/crew-review <your branch>` or `/crew-standup`. `/crew-list` shows your crew.
 

@@ -924,7 +924,7 @@ function main() {
   for (const a of actions) if (a.write) a.write();
   const counts = printPlan(actions);
   const changed = (counts.create || 0) + (counts.update || 0) + (counts.merge || 0);
-  console.log(changed ? "Done. Start a new session so the hooks and agents load." : "Nothing to change.");
+  console.log(changed ? "Done. Start a new session so the crew loads: quit Claude Code and open it again in this folder. /clear is not enough: it loads the guard and the rules, but the crew's main agent loads only when Claude Code starts." : "Nothing to change.");
 }
 
 if (require.main === module) {

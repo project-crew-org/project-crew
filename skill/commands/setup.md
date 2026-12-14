@@ -77,7 +77,7 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 Write this summary the way the brain's `voice.md` says: answer first, plain sentences, no em dashes, no filler. At most 10 lines.
 
 - What the crew is (names), where the brain is, and that the guard is on (paste the self-test's last line).
-- "Start a new session now. Hooks and agents load when a session starts."
+- "Quit Claude Code and open it again in this folder." Say that `/clear` is not enough: it loads the guard and the rules, but the session becomes `crew-main` only when Claude Code starts.
 - The next steps the kind's `setup.md` names.
 - The personal layer (`<brainDir>/personal/<id>/`) and the audit log are gitignored, by ignore files inside the crew's own folders. The rest (brain, agents, guard, hooks) is meant to be committed and shared.
 - If they change their mind: `/crew-uninstall` removes exactly what setup added and keeps the brain.
@@ -88,7 +88,7 @@ For a teammate in a project that already has the crew.
 1. Take their name from `git config user.name`; their id is their first name in lower case. Use the start of `git config user.email` only when git has no name. Ask in one plain message only if git has neither.
 2. Read `.claude/crew/config.json` for `brainDir`, and write a minimal spec: `{ "brainDir": "...", "projectName": "...", "me": { "id": "...", "name": "..." } }`.
 3. Run `crew-setup.js plan <spec> --project .` then `crew-setup.js join <spec> --project .` (no approval needed: it only creates their own gitignored files).
-4. Tell them: "You're on the crew. Start a new session." and the first command the kind's help table lists for a day's work.
+4. Tell them: "You're on the crew. Quit Claude Code and open it again in this folder." and the first command the kind's help table lists for a day's work.
 
 **Upgrade** (`--upgrade`): use `setupSpec` from `.claude/crew/config.json` as the spec, add `me` from `.claude/crew/state/me.json`, run `plan`, show what changes (the crew's scripts, agents and skills: the kit's expertise), and apply after approval. Show the plan as the files that change, one line each, and nothing else. The team's files are never overwritten: the brain, `guard.json`, the team's settings and each agent's Team notes. If a team edited the kit's part of an agent or skill, the plan says so and the upgrade saves their version in `.claude/crew/backups/` first.
 
@@ -98,4 +98,4 @@ An upgrade asks nothing but the final "Apply?", like setup:
 - **What the kind adds:** the kind's own `setup.md` says what an upgrade brings for that kind, for example new crew members.
 - **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json`, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
 - In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then end your turn with: "Reply **apply** to upgrade, or tell me what to change." No question dialog, for the same reason as in setup: it would cover the plan.
-- After applying, say what takes effect when: the guard, the hooks and the tools are read on every use, so the new ones work at once. A new session is needed only when agents, skills or the rules files changed.
+- After applying, say what takes effect when: the guard, the hooks and the tools are read on every use, so the new ones work at once. Quitting Claude Code and opening it again is needed only when the main agent changed; `/clear` reloads the rules files but not the main agent.
