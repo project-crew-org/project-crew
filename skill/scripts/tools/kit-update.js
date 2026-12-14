@@ -2,6 +2,8 @@
 // Checks for a newer Project Crew kit and updates it.
 //   node kit-update.js check [--project DIR]   installed, latest and project versions, and what's new
 //   node kit-update.js pull                    update the kit (fast-forward only; refuses local changes)
+// A kit installed with npm (npx project-crew) is checked against the npm registry and updated from it.
+// A clone of the repository is checked and updated with git.
 // The kit is found through ~/.claude/skills/crew (set CREW_KIT_DIR to point elsewhere).
 "use strict";
 
@@ -14,6 +16,14 @@ function kitDir() {
   if (process.env.CREW_KIT_DIR) return path.resolve(process.env.CREW_KIT_DIR);
   const skill = fs.realpathSync(path.join(os.homedir(), ".claude", "skills", "crew"));
   return path.dirname(skill);
+}
+
+const PACKAGE = "project-crew";
+// The installer leaves this file in a kit it copied from the npm package.
+function viaNpm(kit) { return fs.existsSync(path.join(kit, "install.json")); }
+function run(cmd, args, env) {
+  const r = spawnSync(cmd, args, { encoding: "utf8", env: env || process.env, timeout: 300000 });
+  return { ok: r.status === 0, out: (r.stdout || "").trim(), err: (r.stderr || "").trim() };
 }
 
 function git(dir, args) {
@@ -51,6 +61,13 @@ function check(projectDir) {
   const report = { kit, installed, latest: null, branch: null, project: null, changes: [], localChanges: false, error: null };
   const project = projectDir ? (read(path.join(projectDir, ".claude", "crew", "VERSION")) || "").trim() : "";
   if (project) report.project = project;
+  if (viaNpm(kit)) {
+    report.via = "npm";
+    const r = run(process.env.CREW_NPM || "npm", ["view", PACKAGE, "version"]);
+    if (!r.ok) { report.error = `Couldn't reach the npm registry: ${(r.err || "no answer").split("\n").pop()}`; return report; }
+    report.latest = r.out.split("\n").pop().trim() || null;
+    return report;
+  }
   const head = git(kit, ["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!head.ok) { report.error = "The kit folder isn't a git clone, so it can't be updated with this command."; return report; }
   report.branch = head.out;
@@ -68,7 +85,7 @@ function check(projectDir) {
 
 function printCheck(r) {
   if (r.error) { console.log(r.error); return; }
-  console.log(`Kit installed: ${r.installed} (${r.kit}, branch ${r.branch})`);
+  console.log(`Kit installed: ${r.installed} (${r.kit}, ${r.via === "npm" ? "installed with npm" : `branch ${r.branch}`})`);
   console.log(`Latest in the repository: ${r.latest || "unknown"}`);
   if (r.project) console.log(`This project's crew: ${r.project}`);
   if (r.latest && newer(r.latest, r.installed)) {
@@ -77,6 +94,7 @@ function printCheck(r) {
       console.log(`\n${s.version}`);
       for (const l of s.lines) console.log(`- ${l}`);
     }
+    if (r.via === "npm") console.log("What's new is listed after the update.");
     if (r.localChanges) console.log("\nThe kit folder has local changes. Commit or remove them before updating.");
   } else if (r.behind > 0) {
     console.log(`\nNewer changes are available: ${r.behind} commit${r.behind === 1 ? "" : "s"} since this kit was installed, with no new version number yet.`);
@@ -92,6 +110,20 @@ function printCheck(r) {
 
 function pull() {
   const kit = kitDir();
+  if (viaNpm(kit)) {
+    const before = (read(path.join(kit, "skill", "VERSION")) || "").trim();
+    // The package's own installer copies the new kit over this one and renews the links.
+    const r = run(process.env.CREW_NPX || "npx", ["--yes", `${PACKAGE}@latest`, "install"], Object.assign({}, process.env, { PROJECT_CREW_HOME: kit }));
+    if (!r.ok) { console.log(`Not updated: ${(r.err || r.out || "the installer failed").split("\n").pop()}`); process.exit(1); }
+    const after = (read(path.join(kit, "skill", "VERSION")) || "").trim();
+    if (before === after) { console.log(`The kit is up to date (${after}).`); return; }
+    console.log(`Kit updated from ${before} to ${after}.`);
+    for (const s of changesSince(read(path.join(kit, "CHANGELOG.md")) || "", before)) {
+      console.log(`\n${s.version}`);
+      for (const l of s.lines) console.log(`- ${l}`);
+    }
+    return;
+  }
   if (git(kit, ["status", "--porcelain"]).out !== "") {
     console.log("Not updated: the kit folder has local changes. Commit or remove them first.");
     process.exit(1);

@@ -5,10 +5,12 @@ This repo is the Project Crew kit. It is open source and works for any team, so 
 ## Build and test
 
 ```bash
-node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup.js && node tests/run-tools.js && node tests/run-packs.js && node tests/run-skills.js && node tests/run-freshness.js && node tests/run-uninstall.js && node tests/run-crews.js && node tests/run-company.js && node tests/run-hygiene.js
+node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup.js && node tests/run-tools.js && node tests/run-packs.js && node tests/run-skills.js && node tests/run-freshness.js && node tests/run-uninstall.js && node tests/run-crews.js && node tests/run-company.js && node tests/run-install.js && node tests/run-hygiene.js
 ```
 
-All of them pass before every commit.
+All of them pass before every commit. `npm test` runs the same list.
+
+The kit is also an npm package (`package.json`, `bin/project-crew.js`). Its version is `skill/VERSION`; keep the two the same.
 
 ## What goes in this repo
 

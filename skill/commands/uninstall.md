@@ -28,10 +28,10 @@ Get the approval without a question dialog: a dialog would cover the plan. Make 
    - The kit is still installed for them. To remove it too:
 
      ```bash
-     ./install.sh --uninstall
+     npx project-crew uninstall
      ```
 
-     run in the kit's folder.
+     or, if they installed from a clone of the repository, `./install.sh --uninstall` in that folder.
 
 ## Rules
 

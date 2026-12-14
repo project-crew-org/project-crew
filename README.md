@@ -16,14 +16,13 @@ The crew prepares, builds and reviews. People decide.
 
 ## Start here (10 minutes)
 
-1. **Install the kit, once.** Clone this repo and run the installer. The commands below put it in your home folder, as `~/project-crew`. Any folder you keep will do, as long as it is not inside the project you want to use the crew on: the install links to it. You need Node.js 18 or newer and Git 2.29 or newer.
+1. **Install the kit, once.** One line in your terminal. You need Node.js 18 or newer.
 
    ```bash
-   cd ~
-   git clone https://github.com/project-crew-kit/project-crew.git
-   cd project-crew
-   ./install.sh
+   npx project-crew
    ```
+
+   It puts the kit in `~/.project-crew` and links it into Claude Code. Nothing is added to any project yet.
 2. **Set up your project.** Open a Claude session in the project and run `/crew-setup`. It reads the repo, picks the recommended defaults, shows exactly what it will write and where to change each choice later, and writes nothing until you say yes.
 3. **Quit Claude Code and open it again in the project.** Your session becomes the crew's main agent only when Claude Code starts; `/clear` is not enough.
 4. **Let the crew learn the project.** Run `/crew-study`. Each crew member studies the code for its role, like a new hire in their first days.
@@ -35,7 +34,7 @@ Teammates install the kit and run `/crew-setup` in the same project. It sees the
 
 - **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
 - **One file of yours changes.** `.claude/settings.json` gets the crew's hooks and one or two session limits, and a copy of the file as it was is kept.
-- **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `./install.sh --uninstall` removes the kit from your computer.
+- **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `npx project-crew uninstall` removes the kit from your computer.
 
 ## Read more
 
@@ -50,6 +49,12 @@ Teammates install the kit and run `/crew-setup` in the same project. It sees the
 
 Run `/crew-update` in a project. It checks for a newer kit, shows what's new, updates it, and upgrades the project's crew after you approve. The crew's skills and agents get better; your brain and your team's notes are never touched. The session brief tells you when a newer kit is installed.
 
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE). You may use, change and share the kit, in private and commercial work. The name "Project Crew" is not part of the licence.
+
 ## Contributing
+
+To work on the kit itself, clone this repo and run `./install.sh` in it. That links Claude Code to your clone, so your changes are live, and `/crew-update` then updates with `git pull`. `npm test` runs every check.
 
 Work on a feature branch and open a pull request into `develop`. [CLAUDE.md](CLAUDE.md) has the rules and the test commands. To add a stack, a skill or a new kind of crew, see [skill/crews/software/packs/README.md](skill/crews/software/packs/README.md), [skill/crews/software/skills/README.md](skill/crews/software/skills/README.md) and [skill/crews/README.md](skill/crews/README.md). For a company's own rules, see [skill/company-example/README.md](skill/company-example/README.md).

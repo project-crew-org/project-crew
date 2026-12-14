@@ -218,4 +218,4 @@ Try the crew on a branch: `git switch -c try-crew`. Setup shows its plan before 
 - the brain (`crew-knowledge/`) stays, because it holds your team's own notes. Delete the folder yourself if you don't want it;
 - any file of your own, including one you put in the crew's agents folder, stays.
 
-It also runs without Claude Code, in a terminal in the project: `node .claude/crew/tools/uninstall.js plan`, then `apply`. To remove the kit from your computer as well, run `./install.sh --uninstall` in the kit's folder.
+It also runs without Claude Code, in a terminal in the project: `node .claude/crew/tools/uninstall.js plan`, then `apply`. To remove the kit from your computer as well, run `npx project-crew uninstall` (or `./install.sh --uninstall` in the kit's folder, if you installed from a clone).

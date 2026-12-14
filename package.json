@@ -1,0 +1,39 @@
+{
+  "name": "project-crew",
+  "version": "0.1.0",
+  "description": "One shared way to work with Claude Code: a brain, a crew of agents and a guard for a project or a folder of work.",
+  "bin": {
+    "project-crew": "bin/project-crew.js"
+  },
+  "files": [
+    "bin/",
+    "skill/",
+    "docs/",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup.js && node tests/run-tools.js && node tests/run-packs.js && node tests/run-skills.js && node tests/run-freshness.js && node tests/run-uninstall.js && node tests/run-crews.js && node tests/run-company.js && node tests/run-install.js && node tests/run-hygiene.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/project-crew-org/project-crew.git"
+  },
+  "homepage": "https://github.com/project-crew-org/project-crew#readme",
+  "bugs": {
+    "url": "https://github.com/project-crew-org/project-crew/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "agents",
+    "team",
+    "knowledge-base",
+    "guardrails"
+  ]
+}

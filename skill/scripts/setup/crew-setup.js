@@ -820,6 +820,11 @@ function buildPlan(project, spec, mode) {
     }
   }
   planFile(actions, project, path.join(".claude", "crew", "VERSION"), VERSION + "\n", { managed: true });
+  // The kit's files are copied into the project, so the licence they come under goes with them.
+  for (const f of ["LICENSE", "NOTICE"]) {
+    const text = read(path.join(KIT, "..", f));
+    if (text !== null) planFile(actions, project, path.join(".claude", "crew", f), text, { managed: true });
+  }
   // What this kind of crew sets for the hooks (the rules in the session brief, whether the write-back reminder
   // and the voice check run). The hooks read it from the project's config, so they work without the kit.
   const config = Object.assign({}, CREW.config || {}, {
