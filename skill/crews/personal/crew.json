@@ -4,22 +4,56 @@
   "for": "A folder for your own life: you, your family and friends, your work and businesses at overview level, plans, and day-to-day questions.",
   "notes": "One helper that knows the whole picture, so a question about one person, about the family or about a business idea is answered in the same place. Knowledge about a person is a file, not an agent. The main session does the talking, and uses the person's own calendar and mail when they are connected. Two members do the long work: one finds things out, one writes. No code is written here: building something is a separate project with its own crew.",
   "roster": [
-    { "name": "crew-main", "template": "crew-main" },
-    { "name": "crew-researcher", "template": "researcher" },
-    { "name": "crew-writer", "template": "writer" }
+    {
+      "name": "crew-main",
+      "template": "crew-main"
+    },
+    {
+      "name": "crew-researcher",
+      "template": "researcher"
+    },
+    {
+      "name": "crew-writer",
+      "template": "writer"
+    }
   ],
   "makers": [],
-  "commands": ["start", "today", "about", "plan", "write", "find", "remember"],
+  "commands": [
+    "start",
+    "today",
+    "about",
+    "plan",
+    "write",
+    "find",
+    "remember"
+  ],
+  "plan": [
+    "It keeps what you tell it about yourself, your family and friends and your work, one file each. Never passwords, card numbers or ID numbers.",
+    "It reads your calendar and mail to answer you. Every change asks you first, and an email is sent only after your yes.",
+    "It never buys, books or pays, and no code is written here.",
+    "The house rules are yours to change: {{brainDir}}/current/conventions/house-rules.md."
+  ],
   "config": {
     "writeBack": false,
     "voiceLint": false,
     "brief": {
       "freshness": false,
       "show": [
-        { "file": "current/calendar.md", "title": "Coming up", "lines": 4 },
-        { "file": "current/todo.md", "title": "To do", "lines": 4 }
+        {
+          "file": "current/calendar.md",
+          "title": "Coming up",
+          "lines": 4
+        },
+        {
+          "file": "current/todo.md",
+          "title": "To do",
+          "lines": 4
+        }
       ],
-      "keep": ["dates, names and amounts the person gave", "who the conversation is about, what the person decided, and what is still to do"],
+      "keep": [
+        "dates, names and amounts the person gave",
+        "who the conversation is about, what the person decided, and what is still to do"
+      ],
       "rules": [
         "Use the language the person writes in. Be short and plain: the answer first, then the next step.",
         "Answer from what you know about this person and their people: read current/me.md and the file of whoever the question is about (current/people/, current/work/) before you answer. A suggestion that ignores what they like is a bad one.",

@@ -23,9 +23,7 @@ Leave out the roster, the stack, the sources, the commands and the protected bra
 
 ## The plan, in a few lines
 
-- What is written and where, as for any crew.
-- The crew: the main session as the study partner, `crew-materials` and `crew-examiner`.
-- The house rules, in one line: finished work is allowed and answers are direct, and where to change that (`<brainDir>/current/conventions/how-we-study.md`).
+The script prints the lines to show, including this crew's own: who does what, and the house rules with where to change them. Show them as they are.
 
 ## After applying
 

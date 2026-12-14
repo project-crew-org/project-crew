@@ -23,11 +23,7 @@ Leave out the roster, the stack, the sources, the commands, the protected branch
 
 ## The plan, in a few lines
 
-- What is written and where, as for any crew.
-- The crew: the main session as the personal helper, `crew-researcher` and `crew-writer`.
-- One line on what it keeps: what you tell it about yourself, your family and friends and your work, one file each. Never passwords, card numbers or ID numbers.
-- One line on the calendar and mail: it reads them to answer you; every change asks you first; an email is sent only after your yes. It never buys, books or pays, and no code is written here.
-- The house rules and where to change them (`<brainDir>/current/conventions/house-rules.md`).
+The script prints the lines to show, including this crew's own: what it keeps, what it does with the calendar and mail, and where the house rules are. Show them as they are.
 
 ## After applying
 

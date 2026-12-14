@@ -4,18 +4,44 @@
   "for": "A folder for school study: understand topics, make study materials, practise for tests and plan the week.",
   "notes": "Tutoring is a conversation, so the main session does it itself. The two members do the long work that needs its own room: making materials, and writing and marking practice.",
   "roster": [
-    { "name": "crew-main", "template": "crew-main" },
-    { "name": "crew-materials", "template": "materials" },
-    { "name": "crew-examiner", "template": "examiner" }
+    {
+      "name": "crew-main",
+      "template": "crew-main"
+    },
+    {
+      "name": "crew-materials",
+      "template": "materials"
+    },
+    {
+      "name": "crew-examiner",
+      "template": "examiner"
+    }
   ],
   "makers": [],
-  "commands": ["start", "explain", "make", "quiz", "check", "plan"],
+  "commands": [
+    "start",
+    "explain",
+    "make",
+    "quiz",
+    "check",
+    "plan"
+  ],
+  "plan": [
+    "The main session is the study partner. crew-materials makes summaries and flashcards, and crew-examiner writes and marks practice.",
+    "House rules: finished work is allowed and answers are direct. A parent or teacher can change that in {{brainDir}}/current/conventions/how-we-study.md."
+  ],
   "config": {
     "writeBack": false,
     "voiceLint": false,
     "brief": {
       "freshness": false,
-      "show": [{ "file": "current/calendar.md", "title": "Coming up", "lines": 4 }],
+      "show": [
+        {
+          "file": "current/calendar.md",
+          "title": "Coming up",
+          "lines": 4
+        }
+      ],
       "rules": [
         "Use English, unless the student asks for another language. Then use that language until they ask to switch back.",
         "Be short and plain: the answer first, then one worked example. After explaining, check with one question that it landed.",

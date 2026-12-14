@@ -59,10 +59,7 @@ On top of the fields every kind has, a software crew's spec has:
 
 ## The plan
 
-Add these lines to the plan every kind shows:
-
-- **What the guard adds for this project:** the protected branches and the never-run commands, one line.
-- **What the crew will learn from:** the sources, one line.
+The script prints the lines to show, including the branches the guard protects and the sources the crew will learn from. Show them as they are. Add one line for the never-run commands, if there are any.
 
 ## After applying
 

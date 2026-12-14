@@ -30,6 +30,7 @@ A folder here with a `crew.json`:
 
 - `roster`: the members. Each name starts with `crew-`, and each `template` is an agent file. The `software` type has `"roster": "detected"`, because setup builds its roster from the stack it finds.
 - `makers`: the templates of the members that change the folder's own files. The guard names them when it stops another member.
+- `plan` (optional): one to four plain sentences that setup shows the person before they approve: what this crew keeps, and what it will and won't do. `{{brainDir}}` is filled in.
 - `commands`: the commands this type has, on top of the ones every crew shares (`setup`, `update`, `uninstall`, `list`, `help`, `guard`, `audit`).
 
 Next to `crew.json`, a type can have:

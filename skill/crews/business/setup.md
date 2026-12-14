@@ -24,10 +24,7 @@ Leave out the roster, the stack, the sources, the commands and the protected bra
 
 ## The plan, in a few lines
 
-- What is written and where, as for any crew.
-- The crew: the main session as the desk, `crew-researcher`, `crew-writer`, `crew-analyst` and `crew-checker`.
-- One line: the crew never sends, signs, pays or promises, and its members write only in the brain, so the business's own files are not changed by them.
-- The house rules and where to change them (`<brainDir>/current/conventions/how-we-work.md`).
+The script prints the lines to show, including this crew's own: that it never sends, signs, pays or promises, that work for outside is checked, and where the house rules are. Show them as they are.
 
 ## After applying
 

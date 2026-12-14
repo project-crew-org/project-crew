@@ -41,6 +41,7 @@ write(fresh, "order-service/pom.xml", "<project/>");
 execFileSync("git", ["-C", path.join(fresh, "order-service"), "init", "-q", "-b", "develop"]);
 let r = run("plan", fresh, baseSpec);
 check("plan writes nothing", r.code === 0 && !fs.existsSync(path.join(fresh, "knowledge")) && /create/.test(r.out), r.out);
+check("the plan ends with the lines to show the person, and leaves out one it has no value for", /Show the person these lines as they are:\n- Writes \d+ new files, only in crew-named places: knowledge\//.test(r.out) && /- The crew: crew-tech-lead, crew-java-backend, crew-security, crew-qa\./.test(r.out) && !/not set yet/.test(r.out.split("Show the person")[1]) && !/The crew will learn from/.test(r.out), r.out.slice(-700));
 r = run("apply", fresh, baseSpec);
 check("apply succeeds", r.code === 0 && /Start a new session/.test(r.out), r.out);
 check("brain created", read(fresh, "knowledge/START-HERE.md") && read(fresh, "knowledge/current/decisions/open-questions-and-decisions.md"), "missing brain files");

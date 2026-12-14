@@ -880,6 +880,31 @@ function printPlan(actions) {
   return counts;
 }
 
+// What the person is agreeing to, in a few plain lines. The script writes them so that every setup shows the
+// same thing: where files go, the one file of theirs that changes, who is on the crew, and what this kind of
+// crew says about itself (the "plan" lines in its crew.json).
+function planSummary(actions, project, spec) {
+  const n = (kind) => actions.filter((a) => a.kind === kind).length;
+  const changes = n("create") + n("update") + n("merge");
+  if (!changes) return [];
+  const settings = actions.find((a) => a.path === SETTINGS_FILE && a.kind !== "skip");
+  const lines = [];
+  lines.push(`Writes ${n("create")} new file${n("create") === 1 ? "" : "s"}${n("update") ? ` and refreshes ${n("update")}` : ""}, only in crew-named places: ${spec.brainDir}/, .claude/crew/, .claude/agents/crew/, .claude/skills/crew-* and .claude/rules/.`);
+  if (settings) lines.push(settings.kind === "create"
+    ? "Creates .claude/settings.json for the crew's hooks (you have none yet)."
+    : "Changes one file of yours: .claude/settings.json gets the crew's hooks. A copy of the file as it was is kept.");
+  lines.push("CLAUDE.md, .gitignore and your own agents, skills and rules are not touched.");
+  lines.push(`The crew: ${spec.roster.map((r) => r.name).join(", ")}.`);
+  // The kind's own lines. One that needs a value this setup doesn't have is left out.
+  const vars = Object.fromEntries(Object.entries(spec).filter(([, v]) => !(Array.isArray(v) && !v.length)));
+  for (const raw of Array.isArray(CREW.plan) ? CREW.plan : []) {
+    const line = fill(String(raw), vars);
+    if (!/\(\w+ not set yet\)/.test(line)) lines.push(line);
+  }
+  lines.push("/crew-uninstall takes all of it out again and keeps the brain.");
+  return lines;
+}
+
 function main() {
   const [mode, specFile, ...rest] = process.argv.slice(2);
   if (!["plan", "apply", "join"].includes(mode) || !specFile) {
@@ -892,6 +917,8 @@ function main() {
   const actions = buildPlan(project, spec, mode === "join" ? "join" : "setup");
   if (mode === "plan") {
     printPlan(actions);
+    const summary = planSummary(actions, project, spec);
+    if (summary.length) console.log(`\nShow the person these lines as they are:\n${summary.map((l) => `- ${l}`).join("\n")}`);
     return;
   }
   for (const a of actions) if (a.write) a.write();

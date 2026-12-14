@@ -18,5 +18,9 @@
     "remediate",
     "onboard",
     "coach"
+  ],
+  "plan": [
+    "The guard also protects these branches: {{protectedBranches}}.",
+    "The crew will learn from: {{sources}}."
   ]
 }

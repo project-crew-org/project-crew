@@ -34,7 +34,7 @@ Setup asks nothing but the final "Apply?". Choose every value yourself, and say 
 
 ## 4. Write the spec
 
-Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (never inside `.claude/crew/`). Every kind has these fields; the kind's own `setup.md` lists the rest.
+Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (never inside `.claude/crew/`). If you use another temporary folder, create it first with `mkdir -p`: it may not exist yet. Every kind has these fields; the kind's own `setup.md` lists the rest.
 
 | Field | Value |
 |---|---|
@@ -51,12 +51,11 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 ## 5. Show the plan and get one approval
 
 1. Run `node ~/.claude/skills/crew/scripts/setup/crew-setup.js plan <spec> --project .`
-2. Show the plan in at most 15 lines, as plain lines and never as a table:
+2. The script's output ends with "Show the person these lines as they are". Show exactly those lines, all of them, in that order. They are what the person is agreeing to, so don't shorten, merge or reword them. Then add **what you couldn't find**, one line each, at most three, and what happens without it. Show the plan in at most 15 lines, as plain lines and never as a table. For reference, the script's lines cover:
    - **What is written:** one line with the number of files and where they go: `<brainDir>/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/`.
    - **What changes of theirs:** one line. Only `.claude/settings.json`, which gets the crew's hooks and the line that starts sessions as `crew-main` (or say it is created, when they have none). `CLAUDE.md`, `.gitignore` and their own agents, skills and rules are not touched.
    - **The crew:** the members' names on one line.
-   - The lines the kind's own `setup.md` adds.
-   - **What you couldn't find**, one line each, at most three, and what happens without it.
+   - The kind's own lines (the `plan` list in its `crew.json`): what this crew keeps and what it will and won't do.
    - One line: "`/crew-uninstall` takes all of it out again and keeps the brain."
 3. Don't list every choice. Say in one line that every choice and the file to change it in will be saved in the brain, and that they can ask to see them now.
 4. Ask with AskUserQuestion: "Apply this setup?" Options: Apply (Recommended), Cancel. If the person wants a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`.

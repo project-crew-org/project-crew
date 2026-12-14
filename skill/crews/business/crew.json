@@ -4,24 +4,64 @@
   "for": "A folder for running a business or a team's work: clients, documents, numbers, meetings and decisions.",
   "notes": "The main session is the person's desk: it knows what is on, answers from the brain and hands the long work on. Four members do that work: one finds things out, one writes, one works with numbers, and one checks what the others made before it leaves the building. Nobody on the crew sends, signs, pays or promises anything.",
   "roster": [
-    { "name": "crew-main", "template": "crew-main" },
-    { "name": "crew-researcher", "template": "researcher" },
-    { "name": "crew-writer", "template": "writer" },
-    { "name": "crew-analyst", "template": "analyst" },
-    { "name": "crew-checker", "template": "checker" }
+    {
+      "name": "crew-main",
+      "template": "crew-main"
+    },
+    {
+      "name": "crew-researcher",
+      "template": "researcher"
+    },
+    {
+      "name": "crew-writer",
+      "template": "writer"
+    },
+    {
+      "name": "crew-analyst",
+      "template": "analyst"
+    },
+    {
+      "name": "crew-checker",
+      "template": "checker"
+    }
   ],
   "makers": [],
-  "commands": ["start", "brief", "draft", "research", "numbers", "decide", "meeting", "check"],
+  "commands": [
+    "start",
+    "brief",
+    "draft",
+    "research",
+    "numbers",
+    "decide",
+    "meeting",
+    "check"
+  ],
+  "plan": [
+    "The crew never sends, signs, pays or promises. Its four members write only in {{brainDir}}/, so your own documents and spreadsheets are not changed by them.",
+    "Anything for a client or the public is checked before it is shown as ready.",
+    "The house rules are yours to change: {{brainDir}}/current/conventions/how-we-work.md."
+  ],
   "config": {
     "writeBack": false,
     "voiceLint": false,
     "brief": {
       "freshness": false,
       "show": [
-        { "file": "current/calendar.md", "title": "Coming up", "lines": 4 },
-        { "file": "current/actions.md", "title": "Open actions", "lines": 4 }
+        {
+          "file": "current/calendar.md",
+          "title": "Coming up",
+          "lines": 4
+        },
+        {
+          "file": "current/actions.md",
+          "title": "Open actions",
+          "lines": 4
+        }
       ],
-      "keep": ["numbers and dates the person gave, with where each came from", "what was promised to whom, and what is still waiting on someone"],
+      "keep": [
+        "numbers and dates the person gave, with where each came from",
+        "what was promised to whom, and what is still waiting on someone"
+      ],
       "rules": [
         "Be short and plain: the answer first, then what the person has to decide. Follow the brain's current/conventions/voice.md for anything a person will read.",
         "Never send, post, sign, pay, book or promise anything. The crew prepares; a person does the act.",
