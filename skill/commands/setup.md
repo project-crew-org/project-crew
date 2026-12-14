@@ -58,7 +58,7 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
    - The kind's own lines (the `plan` list in its `crew.json`): what this crew keeps and what it will and won't do.
    - One line: "`/crew-uninstall` takes all of it out again and keeps the brain."
 3. Don't list every choice. Say in one line that every choice and the file to change it in will be saved in the brain, and that they can ask to see them now.
-4. Ask with AskUserQuestion: "Apply this setup?" Options: Apply (Recommended), Cancel. If the person wants a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`.
+4. Ask with AskUserQuestion: "Apply this setup?" Options: Apply (Recommended), Cancel. While the question is open the person may not see the text above it, so the plan has to be inside the question: give the Apply option a `preview` that holds every line from step 2, as they are, one per line. If the tool has no `preview`, put the lines in the question text, before "Apply this setup?". If the person wants a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`.
 
 ## 6. Apply and check
 
@@ -90,6 +90,8 @@ For a teammate in a project that already has the crew.
 4. Tell them: "You're on the crew. Start a new session." and the first command the kind's help table lists for a day's work.
 
 **Upgrade** (`--upgrade`): use `setupSpec` from `.claude/crew/config.json` as the spec, add `me` from `.claude/crew/state/me.json`, run `plan`, show what changes (the crew's scripts, agents and skills: the kit's expertise), and apply after approval. Show the plan as the files that change, one line each, and nothing else. The team's files are never overwritten: the brain, `guard.json`, the team's settings and each agent's Team notes. If a team edited the kit's part of an agent or skill, the plan says so and the upgrade saves their version in `.claude/crew/backups/` first.
+
+Before the plan, see whether the kit itself is behind: run `node ~/.claude/skills/crew/scripts/tools/kit-update.js check --project .`. If it says something newer is there, offer the update first, exactly as `KIT/commands/update.md` step 2 does, then go on with the upgrade. If the repository can't be reached, go on with the installed kit.
 
 An upgrade asks nothing but the final "Apply?", like setup:
 - **What the kind adds:** the kind's own `setup.md` says what an upgrade brings for that kind, for example new crew members.

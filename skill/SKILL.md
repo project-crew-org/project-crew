@@ -41,6 +41,7 @@ These hold no matter which command runs, and they hold for every crew agent:
 - When you suggest a command for the person to run, put it on its own in a fenced code block, with its input filled in, so it can be copied in one click. Never only as inline code in a sentence.
 - Before writing anything a person reads, follow the project's `voice.md` (the path is in `.claude/crew/config.json` as `brainDir`, then `current/conventions/voice.md`). Answer first. Short. No AI-sounding filler.
 - Keep what you show the person short: the answer first, then what they have to decide, in at most 15 lines unless the command sets another shape. They should be able to read it in half a minute. When there is more, save the full detail to a file in the brain and name the file. Don't list what is fine; list what needs them.
+- A question dialog covers what you wrote before it: while it is open, the person may see only the question. So when you ask them to approve something, put what they are approving inside the question: as the `preview` of the option you recommend, as plain lines, or in the question text when the tool has no preview. The question must make sense to someone who sees nothing else.
 - While crew members work, say so once. Don't post an update each time one finishes, unless it changes what the person should do.
 - Cite evidence: `path:line`, a commit, a decision ID, a page, or a command and its output. If it isn't recorded, say "Not recorded".
 - Never push, commit, comment, approve or merge unless the person asked for that exact action.

@@ -16,7 +16,7 @@ Input: `$ARGUMENTS` after the word `uninstall`. None needed.
 
 ## 2. Get one approval
 
-Ask with AskUserQuestion: "Remove Project Crew from this project?" Options: Remove, Cancel. Mark neither as recommended: this is the person's decision.
+Ask with AskUserQuestion: "Remove Project Crew from this project?" Options: Remove, Cancel. Mark neither as recommended: this is the person's decision. While the question is open the person may not see the text above it, so give the Remove option a `preview` with the plan's lines: what is removed, what changes in `.claude/settings.json`, and what stays.
 
 ## 3. Remove and check
 

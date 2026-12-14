@@ -1,17 +1,19 @@
 # /crew-update
 
-Check for a newer Project Crew kit, show what's new, update the kit, and bring this project's crew up to date.
+Get the newest Project Crew kit and bring this project's crew up to date, in one go: check, show what's new, update the kit, then upgrade the project.
 
 ## Steps
 
 1. Run `node ~/.claude/skills/crew/scripts/tools/kit-update.js check --project .` and show its output as it is.
-2. **A newer kit is available:** show the "what's new" lines in plain words, then ask with AskUserQuestion: "Update the kit to <latest>?" Options: "Update" (Recommended), "Not now".
+2. **Something newer is there** (the output says "A newer kit is available" or "Newer changes are available"): show the "what's new" lines in plain words when there are any, then ask with AskUserQuestion: "Update the kit?" Options: "Update" (Recommended), "Not now".
    - On "Update": run `node ~/.claude/skills/crew/scripts/tools/kit-update.js pull` and show the result.
    - If it says the kit folder has local changes, stop there and say what to do. Never discard them.
-3. **The project's crew is behind the kit** (after the update, or already): follow the **Upgrade** part of `KIT/commands/setup.md`. It shows the plan and writes nothing until the person approves.
-4. **Everything is up to date:** say so in one line.
+3. **Upgrade this project**, when it has a crew (`.claude/crew/config.json` exists), in either of these cases: the kit was just updated, or the output says the project's crew is behind the kit. Follow the **Upgrade** part of `KIT/commands/setup.md`. It shows the plan and writes nothing until the person approves. If the plan has nothing to change, say so in one line.
+4. **No crew in this folder yet:** after the update, say that `/crew-setup` will use the new kit.
+5. **Everything is up to date:** say so in one line.
 
 ## Rules
 
 - Never run git commands on the kit other than the ones the tool runs.
 - The kit update changes only the kit folder. The project changes only through the upgrade plan, after approval.
+- If the repository can't be reached, say so and carry on with what is installed.

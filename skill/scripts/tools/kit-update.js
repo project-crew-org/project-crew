@@ -79,7 +79,9 @@ function printCheck(r) {
     }
     if (r.localChanges) console.log("\nThe kit folder has local changes. Commit or remove them before updating.");
   } else if (r.behind > 0) {
-    console.log(`\nThe repository has ${r.behind} newer commit${r.behind === 1 ? "" : "s"} without a new version yet.`);
+    console.log(`\nNewer changes are available: ${r.behind} commit${r.behind === 1 ? "" : "s"} since this kit was installed, with no new version number yet.`);
+    if (r.localChanges) console.log("The kit folder has local changes. Commit or remove them before updating.");
+    if (r.project) console.log("After updating, run the upgrade here so this project's crew gets them.");
   } else {
     console.log("\nThe kit is up to date.");
   }
@@ -95,6 +97,7 @@ function pull() {
     process.exit(1);
   }
   const before = (read(path.join(kit, "skill", "VERSION")) || "").trim();
+  const headBefore = git(kit, ["rev-parse", "HEAD"]).out;
   const r = git(kit, ["pull", "--ff-only", "--quiet"]);
   if (!r.ok) {
     console.log(`Not updated: ${r.err.split("\n").pop()}`);
@@ -104,7 +107,10 @@ function pull() {
   // Re-run the installer, so commands added in the new version are linked too.
   const install = path.join(kit, "install.sh");
   if (fs.existsSync(install)) spawnSync("bash", [install], { encoding: "utf8", env: process.env, timeout: 60000 });
-  console.log(before === after ? `The kit is up to date (${after}).` : `Kit updated from ${before} to ${after}.`);
+  const moved = git(kit, ["rev-parse", "HEAD"]).out !== headBefore;
+  if (before !== after) console.log(`Kit updated from ${before} to ${after}.`);
+  else if (moved) console.log(`Kit updated to the latest changes (still version ${after}). Run the upgrade in each project to get them.`);
+  else console.log(`The kit is up to date (${after}).`);
 }
 
 function main() {

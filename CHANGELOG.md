@@ -18,6 +18,7 @@ First release.
 - Cost and speed are set up for you. Each member runs on the model its job needs, sessions get a limit at which they are summarised, and a hook tells the summary what to keep. One setting, `models.profile`, switches between `economy`, `balanced` and `quality`, and `models.members` sets one member's model.
 - Sending, forwarding or responding through an MCP server asks a person first, in every kind of crew.
 - Before you approve a setup, it shows the same few plain lines every time: where files go, the one file of yours that changes, who is on the crew, and what this kind of crew keeps and will and won't do.
+- `/crew-update` also finds changes that were published without a new version number, gets them, and then upgrades the project. `/crew-setup --upgrade` checks for a newer kit first and offers it.
 - A company's layer. A company's copy of the kit can hold rules, guard rules, standards and default settings for every team. Setup writes them into each project, upgrades refresh them, and a team can add to the company's guard but not take from it.
 - Stack packs for Java (Maven, Gradle), Node, Python, Go and Terraform. A repo no pack knows still gets a builder, set up from a few questions.
 - An audit log of what each crew member read, changed and ran, and what was blocked.

@@ -93,6 +93,15 @@ out = upd("pull");
 check("update pull: fast-forwards the kit to the new version", /Kit updated from 0\.1\.0 to 0\.2\.0/.test(out), out);
 out = upd("check");
 check("update check after the pull: up to date", /The kit is up to date/.test(out), out);
+// Changes pushed without a new version number are still found, pulled, and said to need an upgrade.
+fs.writeFileSync(path.join(seed, "notes.md"), "A fix between versions.\n");
+g(seed, "add", "-A"); g(seed, "commit", "-q", "-m", "a fix"); g(seed, "push", "-q", "origin", "develop");
+out = upd("check", "--project", proj);
+check("update check: finds newer changes that have no new version number", /Newer changes are available: 1 commit/.test(out) && /run the upgrade here/.test(out), out);
+out = upd("pull");
+check("update pull: gets them, and says the projects need an upgrade", /Kit updated to the latest changes \(still version 0\.2\.0\)/.test(out) && fs.existsSync(path.join(kitClone, "notes.md")), out);
+out = upd("pull");
+check("update pull with nothing new: says the kit is up to date", /The kit is up to date \(0\.2\.0\)/.test(out), out);
 
 // ---- crew-list: reads the agent files and says what each member is
 const lp = path.join(dir, "list-proj");
