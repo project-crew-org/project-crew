@@ -89,7 +89,8 @@ for (const kind of kinds) {
   fs.writeFileSync(spec, JSON.stringify({ projectName: "my-folder", domain: "A folder to try this kind of crew.", brainDir: "crew-knowledge", crewType: kind, me: { name: "Sam" } }));
   const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: project, CREW_TODAY: "2026-12-11" });
   let r = spawnSync("node", [setupJs, "plan", spec, "--project", project], { encoding: "utf8", env });
-  const shown = (r.stdout.split("Show the person these lines as they are:\n")[1] || "").split("\n").filter(Boolean);
+  const shown = (r.stdout.split("Show the person these lines as they are:\n")[1] || "").split("\n\n")[0].split("\n").filter(Boolean);
+  check(`${kind}: the plan tells setup to end on it and wait for one word, with no dialog`, /with no question dialog \(it would cover them\), and finish with:\nReply \*\*apply\*\* to set this up, or tell me what to change\./.test(r.stdout), r.stdout.slice(-300));
   const ownLines = (def.plan || []).map((l) => "- " + l.split("{{brainDir}}").join("crew-knowledge"));
   check(`${kind}: the plan ends with the lines to show the person, and writes nothing`, shown.length >= 5 && shown.length <= 10 && /^- Writes \d+ new files, only in crew-named places/.test(shown[0]) && shown.includes(`- The crew: ${def.roster.map((m) => m.name).join(", ")}.`) && /crew-uninstall takes all of it out again/.test(shown[shown.length - 1]) && !fs.existsSync(path.join(project, ".claude")), r.stdout.slice(-900));
   check(`${kind}: it says in its own words what the person is agreeing to`, ownLines.length >= 2 && ownLines.length <= 4 && ownLines.every((l) => shown.includes(l)), shown.join("\n"));

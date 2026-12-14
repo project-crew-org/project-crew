@@ -22,7 +22,7 @@ Check if `.claude/crew/config.json` exists.
 
 ## 3. The choices every kind shares (no questions)
 
-Setup asks nothing but the final "Apply?". Choose every value yourself, and say in the plan where each one can be changed later. The only question before the plan is the kind of crew, and only when it could not be told.
+Setup asks nothing but the final "Apply?", which the person answers with one word. Choose every value yourself, and say in the plan where each one can be changed later. The only question before the plan is the kind of crew, and only when it could not be told.
 
 | Choice | Default | Change it in |
 |---|---|---|
@@ -58,7 +58,8 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
    - The kind's own lines (the `plan` list in its `crew.json`): what this crew keeps and what it will and won't do.
    - One line: "`/crew-uninstall` takes all of it out again and keeps the brain."
 3. Don't list every choice. Say in one line that every choice and the file to change it in will be saved in the brain, and that they can ask to see them now.
-4. Ask with AskUserQuestion: "Apply this setup?" Options: Apply (Recommended), Cancel. While the question is open the person may not see the text above it, so the plan has to be inside the question: give the Apply option a `preview` that holds every line from step 2, as they are, one per line. If the tool has no `preview`, put the lines in the question text, before "Apply this setup?". If the person wants a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`.
+4. Get the approval without a question dialog. A dialog covers the plan, and only a short question fits inside it. So make the plan the last thing you write in this turn: the script's lines as they are, each on its own line, then your "couldn't find" lines, then exactly: "Reply **apply** to set this up, or tell me what to change." Then stop and wait. Run no more tools in this turn.
+5. When the person replies `apply` (or yes, ok, go ahead), continue with step 6. If they ask for a different choice, tell them which file it lives in after setup, or run `/crew-setup --ask`. Anything else: write nothing, and say so.
 
 ## 6. Apply and check
 
@@ -96,5 +97,5 @@ Before the plan, see whether the kit itself is behind: run `node ~/.claude/skill
 An upgrade asks nothing but the final "Apply?", like setup:
 - **What the kind adds:** the kind's own `setup.md` says what an upgrade brings for that kind, for example new crew members.
 - **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json`, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
-- In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then ask "Apply this upgrade?" (Apply, Cancel).
+- In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then end your turn with: "Reply **apply** to upgrade, or tell me what to change." No question dialog, for the same reason as in setup: it would cover the plan.
 - After applying, say what takes effect when: the guard, the hooks and the tools are read on every use, so the new ones work at once. A new session is needed only when agents, skills or the rules files changed.

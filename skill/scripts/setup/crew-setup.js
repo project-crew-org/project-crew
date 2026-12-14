@@ -918,7 +918,7 @@ function main() {
   if (mode === "plan") {
     printPlan(actions);
     const summary = planSummary(actions, project, spec);
-    if (summary.length) console.log(`\nShow the person these lines as they are:\n${summary.map((l) => `- ${l}`).join("\n")}`);
+    if (summary.length) console.log(`\nShow the person these lines as they are:\n${summary.map((l) => `- ${l}`).join("\n")}\n\nMake them the end of your message, with no question dialog (it would cover them), and finish with:\nReply **apply** to set this up, or tell me what to change.`);
     return;
   }
   for (const a of actions) if (a.write) a.write();

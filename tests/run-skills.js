@@ -170,7 +170,7 @@ check("every setting in the guard template is one the guard reads", Object.keys(
 
 // ---- defaults first: setup asks only to apply, and the team changes choices in settings.json
 const setupDoc = setupMd + softwareSetupMd;
-check("setup asks nothing but Apply, unless --ask or it cannot tell what the folder is for", (setupDoc.match(/AskUserQuestion/g) || []).length === 3 && /What is this folder for\?/.test(setupDoc) && /Ask with AskUserQuestion: "Apply this setup\?" Options: Apply \(Recommended\), Cancel\./.test(setupDoc) && /\*\*With `--ask`\*\*/.test(setupDoc) && /An upgrade asks nothing but the final "Apply\?"/.test(setupDoc), "setup.md");
+check("setup asks nothing but Apply, unless --ask or it cannot tell what the folder is for", (setupDoc.match(/AskUserQuestion/g) || []).length === 2 && /What is this folder for\?/.test(setupDoc) && /Get the approval without a question dialog/.test(setupDoc) && /"Reply \*\*apply\*\* to set this up, or tell me what to change\."/.test(setupDoc) && /Run no more tools in this turn/.test(setupDoc) && /\*\*With `--ask`\*\*/.test(setupDoc) && /An upgrade asks nothing but the final "Apply\?"/.test(setupDoc), "setup.md");
 check("every default says where the team changes it", /\| Choice \| Default \| The team changes it in \|/.test(setupDoc) && /crew\.members/.test(setupDoc) && /mcp\.servers/.test(setupDoc), "setup.md table");
 const off = project("off", FULL_CREW);
 off.apply();
