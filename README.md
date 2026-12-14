@@ -20,7 +20,7 @@ The crew prepares, builds and reviews. People decide.
 
    ```bash
    cd ~
-   git clone https://github.com/project-crew-kit/project-crew.git
+   git clone https://github.com/project-crew-org/project-crew.git
    cd project-crew
    ./install.sh
    ```
