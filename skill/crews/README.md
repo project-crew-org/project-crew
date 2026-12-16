@@ -47,6 +47,7 @@ Next to `crew.json`, a type can have:
 | `shortcuts/crew-<command>/SKILL.md` | The `/crew-<command>` entry. Setup copies these into the project | No shortcut for it |
 | `help.md` | The table `/crew-help` shows for this type | Only the shared commands are shown |
 | `setup.md` | How setup goes for this type: what to read, the defaults and what goes in the spec | The shared setup steps alone |
+| `addons/<id>/` | An optional part: a tool, its skill and its settings file, with an `addon.json`. Setup turns it on when the computer can run it and the person has not said no | No optional parts |
 | `checks.js` | Tests that are only about this type | Only the checks every type gets |
 
 ## Rules for a type
@@ -55,3 +56,27 @@ Next to `crew.json`, a type can have:
 - Keep the roster small. Add a member only when it has a job nobody else on the crew may do.
 - Every command shows a short result and saves the detail in the brain.
 - `tests/run-crews.js` checks every type the same way and sets each one up in a throwaway folder. Put checks that are only about your type in a `checks.js` next to its `crew.json`.
+
+## Add-ons
+
+An add-on is for something only some people can use or want, for example a tool that needs one kind of computer. It is a folder in the type's `addons/` with an `addon.json`:
+
+```json
+{
+  "name": "Shown to the person",
+  "for": "One line: what it adds.",
+  "needs": { "platform": "darwin", "check": ["some-command", "--version"] },
+  "skills": { "crew-my-skill": { "roles": { "crew-main": "on-demand" } } },
+  "asks": { "my-tool.swift": { "verbs": ["add", "remove"], "what": "your calendar" } },
+  "plan": "One sentence setup shows when the add-on is included.",
+  "missing": "One sentence setup shows when only something installable is missing."
+}
+```
+
+- `needs`: when this computer can run it. `check` is a short command that succeeds only then.
+- `skills/<name>/`: the skill that tells a member how to use it, with its scenarios.
+- `tools/`: files copied to `.claude/crew/tools/` in the project.
+- `brain/`: files created in the brain, for the person's own choices.
+- `asks`: tools that change something outside the folder. The guard lets only the main session run them, and asks the person before the verbs listed. The verb is the first word after the tool's file name.
+
+It is on when the team's settings say so (`addons` in `.claude/crew/settings.json`). Before that is decided, it is on when the computer can run it, unless the person says no at setup. When it is off, its tool and its skill are taken out of the project.

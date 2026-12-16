@@ -5,7 +5,7 @@ Bring one person or one business into focus. The crew reads everything it knows 
 ## With a name
 
 1. Find the file: `<brainDir>/current/people/<name>.md` for a person, `<brainDir>/current/work/<name>.md` for a job, a business or an idea. Match on the first name or the business's name. If two could be meant, ask which.
-2. Read the file. For a person, also look for what is coming up for them: in the calendar when this session has a calendar connector (search for their name), and in `<brainDir>/current/calendar.md`. For a business, also read its lines in `<brainDir>/current/assets.md`.
+2. Read the file. For a person, also look for what is coming up for them: in their calendar when you can reach one (search for their name), and in `<brainDir>/current/calendar.md`. For a business, also read its lines in `<brainDir>/current/assets.md`.
 3. Show a short picture, at most 10 lines: who or what it is, the two or three things that matter most right now, what is coming up, and the last thing noted with its date.
 4. End with: "Ask me anything about <name>, or tell me what is new." Then answer from this file for the rest of the conversation, and add what the person tells you to it.
 

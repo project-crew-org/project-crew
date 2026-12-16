@@ -27,6 +27,7 @@ To let the crew keep less, edit the line.
 - **Calendar changes:** only the exact change you asked for. The crew says what it did.
 - **Email:** the crew makes a draft. It sends only after you say yes to the exact text.
 - The guard asks you before every change, so nothing happens quietly.
+- **Apple Calendar on this Mac**, when that add-on is on: the crew uses the Mac's own calendar, and nothing goes over the network. Your choices for it are in `{{brainDir}}/current/conventions/calendar.md`. To switch it off, set `"apple-calendar": false` under `addons` in `.claude/crew/settings.json` and run `/crew-setup --upgrade`.
 
 ## What the crew never does
 

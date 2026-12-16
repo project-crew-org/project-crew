@@ -76,6 +76,8 @@ function loadGuard(project) {
   if (!(guard.crewDefinitionPaths || []).includes(".claude/rules/crew-company.md")) guard.crewDefinitionPaths = (guard.crewDefinitionPaths || []).concat([".claude/rules/crew-company.md"]);
   guard.builders = Array.isArray(cfg.builders) ? cfg.builders.filter((n) => typeof n === "string" && n) : [];
   guard.crewType = cfg.crewType || "software";
+  // Crew tools that change something outside the folder, written into the config by setup.
+  guard.toolAsk = cfg.toolAsk && typeof cfg.toolAsk === "object" ? cfg.toolAsk : {};
   return guard;
 }
 
@@ -434,6 +436,17 @@ function checkSegment(seg, cwd, guard, project, agent) {
     return deny("Blocked by crew guard: removing the crew is a person's decision. A person runs /crew-uninstall.", "crew-uninstall");
   }
 
+  // A crew tool that changes something outside the folder (a calendar, for example). Reading with it is free,
+  // a change asks the person first, and only the main session uses it.
+  const toolAt = words.findIndex((w) => Object.prototype.hasOwnProperty.call(guard.toolAsk || {}, path.basename(w)));
+  if (toolAt >= 0) {
+    const tool = guard.toolAsk[path.basename(words[toolAt])] || {};
+    const what = tool.what || "something outside this folder";
+    if (agent !== "main") return deny(`Blocked by crew guard: only the main session uses ${what}. Give the main session what you found, and it will do it with the person.`, "crew-tool");
+    const verb = words[toolAt + 1] || "";
+    if ((tool.verbs || []).includes(verb)) return ask(`Crew guard: "${verb}" changes ${what}. Approve only if you asked for exactly this change.`, "crew-tool-write");
+  }
+
   for (const rule of guard.blockedCommands || []) {
     if (matchesBlockedCommand(words, rule)) {
       return deny(`Blocked by crew guard: ${rule.command} is on this team's never-run list. ${rule.why || "A person runs it, outside the crew."}`.trim(), "team-blocked-command");
@@ -517,6 +530,7 @@ function checkBash(input, cwd, guard, project, agent) {
   }
   // The command line itself, then every command the shell would run inside it: $( ... ) and backticks,
   // including the ones written inside double quotes.
+  let asking = null;
   for (const line of [cmd].concat(substitutions(cmd))) {
     // Follow "cd" inside the command, so "cd docs; sed -i ... page.md" is checked against docs/page.md.
     let here = cwd;
@@ -528,10 +542,12 @@ function checkBash(input, cwd, guard, project, agent) {
         continue;
       }
       const d = checkSegment(seg, here, guard, project, agent);
-      if (d) return d;
+      // A block anywhere in the command wins over a question about one part of it.
+      if (d && d.kind === "deny") return d;
+      if (d && !asking) asking = d;
     }
   }
-  return null;
+  return asking;
 }
 
 // ---------- MCP ----------

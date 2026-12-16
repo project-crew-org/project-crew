@@ -15,7 +15,7 @@ You don't need this command for most things: tell the crew in plain words and it
    - about a job, a business or an idea: its file in `<brainDir>/current/work/`;
    - a domain name, a car, a subscription: `<brainDir>/current/assets.md`;
    - a place they liked or want to try: `<brainDir>/current/places.md`;
-   - something on a date: offer to add it to their calendar when the session has one; otherwise `<brainDir>/current/calendar.md` (under "Every year" if it comes back);
+   - something on a date: offer to add it to their calendar when you can reach one (Apple Calendar on this Mac, or a connector); otherwise `<brainDir>/current/calendar.md` (under "Every year" if it comes back);
    - something to do: `<brainDir>/current/todo.md`;
    - anything else: `<brainDir>/current/notes/<topic>.md` or a list in `<brainDir>/current/lists/`.
 5. Confirm in one or two lines: what you kept and where.

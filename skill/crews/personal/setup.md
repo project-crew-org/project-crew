@@ -19,11 +19,17 @@ Write these fields and nothing else:
 | `adopt` | `brain.adopt` from detection |
 | `me` | `{ "id": "<first name, lower case>", "name": "<name>" }`, from git, or asked in one line when git has no name |
 
+| `addons` | Only when the person says no to an add-on: `{ "apple-calendar": false }`. Leave it out otherwise (optional) |
+
 Leave out the roster, the stack, the sources, the commands, the protected branches and the MCP servers. The person's calendar and mail are connectors of their own account: they work in the main session as they are, and nothing about them is written into the folder.
 
 ## The plan, in a few lines
 
 The script prints the lines to show, including this crew's own: what it keeps, what it does with the calendar and mail, and where the house rules are. Show them as they are.
+
+## Add-ons
+
+On a Mac with Apple's command line tools, the crew includes **Apple Calendar on this Mac**: a tool that reads and changes the Mac's own calendar, with nothing going over the network. The script decides whether this computer can run it and prints a line about it in the plan. If the person replies that they don't want it ("without Apple Calendar"), add `"addons": { "apple-calendar": false }` to the spec and run the plan again.
 
 ## After applying
 

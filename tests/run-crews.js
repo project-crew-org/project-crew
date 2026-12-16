@@ -69,6 +69,22 @@ for (const kind of kinds) {
     check(`${kind}: skill ${name} has scenarios that say what a good answer does`, (read(path.join(skillsDir, name, "evals.md")) || "").split("\n").filter((l) => /^\d+\. \*\*/.test(l)).length >= 3, "evals.md");
   }
 
+  // ---- add-ons: optional parts of a kind, each in its own folder
+  const addonsDir = own("addons");
+  for (const id of fs.existsSync(addonsDir) ? fs.readdirSync(addonsDir).sort() : []) {
+    const a = JSON.parse(read(path.join(addonsDir, id, "addon.json")) || "null");
+    const at = (rel) => path.join(addonsDir, id, rel);
+    check(`${kind}: add-on ${id} says what it is, when a computer can run it, and what setup tells the person`, Boolean(a) && a.name && a.for && a.needs && typeof a.plan === "string" && a.plan.length > 40 && (!a.needs.check || Array.isArray(a.needs.check)), JSON.stringify(a).slice(0, 200));
+    for (const [name, entry] of Object.entries((a || {}).skills || {})) {
+      const text = read(at(`skills/${name}/SKILL.md`)) || "";
+      const fm = (text.match(/^---\n([\s\S]*?)\n---\n/) || [])[1] || "";
+      check(`${kind}: add-on ${id}: skill ${name} is named after its folder, hidden from the / menu, and has scenarios`, new RegExp(`^name: ${name}$`, "m").test(fm) && /^user-invocable: false$/m.test(fm) && /^description: .{40,}/m.test(fm) && Object.keys(entry.roles || {}).length > 0 && (read(at(`skills/${name}/evals.md`)) || "").split("\n").filter((l) => /^\d+\. \*\*/.test(l)).length >= 3, fm);
+    }
+    for (const [tool, rule] of Object.entries((a || {}).asks || {})) {
+      check(`${kind}: add-on ${id}: the tool the guard asks about is in the add-on, with the words that change things`, fs.existsSync(at(`tools/${tool}`)) && Array.isArray(rule.verbs) && rule.verbs.length > 0 && typeof rule.what === "string", JSON.stringify(rule));
+    }
+  }
+
   // ---- a kind with a fixed roster: its members, then a real setup and uninstall
   if (!Array.isArray(def.roster)) continue;
   const templates = def.roster.map((m) => m.template);
@@ -87,7 +103,8 @@ for (const kind of kinds) {
   const before = snapshot(project);
   const spec = path.join(tmp, `${kind}-spec.json`);
   fs.writeFileSync(spec, JSON.stringify({ projectName: "my-folder", domain: "A folder to try this kind of crew.", brainDir: "crew-knowledge", crewType: kind, me: { name: "Sam" } }));
-  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: project, CREW_TODAY: "2026-12-11" });
+  // Add-ons depend on the computer, so they are left out here. A kind tests its own in its checks.js.
+  const env = Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: project, CREW_TODAY: "2026-12-11", CREW_ADDONS: "none" });
   let r = spawnSync("node", [setupJs, "plan", spec, "--project", project], { encoding: "utf8", env });
   const shown = (r.stdout.split("Show the person these lines as they are:\n")[1] || "").split("\n\n")[0].split("\n").filter(Boolean);
   check(`${kind}: the plan tells setup to end on it and wait for one word, with no dialog`, /with no question dialog \(it would cover them\), and finish with:\nReply \*\*apply\*\* to set this up, or tell me what to change\./.test(r.stdout), r.stdout.slice(-300));
@@ -114,7 +131,7 @@ for (const kind of kinds) {
 
   // ---- the kind's own checks, if it brings any
   const own_checks = own("checks.js");
-  if (fs.existsSync(own_checks)) require(own_checks)({ check: (name, ok, detail) => check(`${kind}: ${name}`, ok, detail), read, project, kit, dir, env, spawnSync });
+  if (fs.existsSync(own_checks)) require(own_checks)({ check: (name, ok, detail) => check(`${kind}: ${name}`, ok, detail), read, project, kit, dir, env, spawnSync, tmp, setupJs });
 
   r = spawnSync("node", [path.join(project, ".claude/crew/tools/uninstall.js"), "apply", "--project", project], { encoding: "utf8", env });
   const after = Object.fromEntries(Object.entries(snapshot(project)).filter(([f]) => !f.startsWith("crew-knowledge/")));

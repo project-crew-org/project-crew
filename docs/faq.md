@@ -33,6 +33,9 @@ Yes. Put a `skill/company/` folder in your company's copy of the kit: rules, gua
 **We only write code. Do we carry the other crews around?**
 No. Each kind of crew is one folder in `skill/crews/`. Delete the ones you don't want from your copy of the kit and nothing else changes.
 
+**Does the personal crew work with Apple Calendar?**
+Yes, on a Mac. Setup adds a small tool that reads and changes the Mac's own calendar, so nothing goes over the network and there is no account to connect. Your events reach your phone through your own iCloud, as they always do. Reading is free, and the guard asks you before every change. It needs Apple's command line tools (`xcode-select --install`). If you don't want it, say "without Apple Calendar" when setup shows its plan, or set `"apple-calendar": false` under `addons` in `.claude/crew/settings.json` later.
+
 **Can I use the crew from my phone?**
 Yes, through Remote Control, which is part of Claude Code. The crew runs on your computer and the Claude app on your phone shows it (the Code tab). In the crew's folder, run `claude remote-control` and leave it running, or switch on "Enable Remote Control for all sessions" in `/config`. The computer has to be on and awake: a desktop computer that stays on works best, or leave the laptop open when you need it. It reconnects by itself after sleep.
 

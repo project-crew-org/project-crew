@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const C = require("../lib/common");
 
 const KIT = path.resolve(__dirname, "..", "..");
@@ -185,12 +186,62 @@ function applyModel(content, member, models) {
   return `---\n${fm.join("\n")}\n---\n${content.slice(m[0].length)}`;
 }
 
+// ---- Add-ons: an optional part of a kind of crew, for example a tool that only one kind of computer can run.
+// Each is a folder in the kind's addons/ with an addon.json. An add-on is on when the team's settings say so.
+// Before the team has decided, it is on when this computer can run it, unless the setup spec says no.
+let ADDONS = [];
+const addonsOn = () => ADDONS.filter((a) => a.on);
+
+// "yes", or why not: "platform" (the wrong kind of computer) or "command" (something it needs is not installed).
+function addonAvailable(a) {
+  const forced = process.env.CREW_ADDONS; // for tests: "none", or the ids that count as available
+  if (forced !== undefined) return forced.split(",").includes(a.id) ? "yes" : "platform";
+  const needs = a.needs || {};
+  if (needs.platform && process.platform !== needs.platform) return "platform";
+  // "check" is a short command that only works when the add-on's tool can really run here.
+  const check = Array.isArray(needs.check) && needs.check.length ? needs.check : needs.command ? [needs.command, "--version"] : null;
+  if (check && spawnSync(check[0], check.slice(1), { encoding: "utf8", timeout: 90000 }).status !== 0) return "command";
+  return "yes";
+}
+
+function loadAddons(project, spec) {
+  const dir = path.join(CREW.dir, "addons");
+  let ids = [];
+  try { ids = fs.readdirSync(dir).sort(); } catch (e) { ids = []; }
+  let team = {};
+  try { team = JSON.parse(read(path.join(project, ".claude", "crew", "settings.json")) || "{}").addons || {}; } catch (e) { team = {}; }
+  const asked = spec.addons && typeof spec.addons === "object" ? spec.addons : {};
+  ADDONS = ids.map((id) => {
+    const def = C.readJson(path.join(dir, id, "addon.json"), null);
+    if (!def) return null;
+    const a = Object.assign({}, def, { id, dir: path.join(dir, id) });
+    a.available = addonAvailable(a);
+    if (typeof team[id] === "boolean") a.on = team[id];
+    else if (typeof asked[id] === "boolean") a.on = asked[id];
+    else a.on = a.available === "yes";
+    // The choice is written down once it is one: on, or left out because the person said so.
+    a.record = typeof team[id] !== "boolean" && (a.on || asked[id] === false);
+    return a;
+  }).filter(Boolean);
+}
+
+// Where a skill's files are: the kind's own skills, or the skills of an add-on that is on.
+function skillPath(name) {
+  const own = path.join(SKILLS, name);
+  if (fs.existsSync(own)) return own;
+  const from = addonsOn().find((a) => fs.existsSync(path.join(a.dir, "skills", name)));
+  return from ? path.join(from.dir, "skills", name) : own;
+}
+
 function loadCatalog() {
-  try { return JSON.parse(fs.readFileSync(path.join(SKILLS, "catalog.json"), "utf8")).skills || {}; } catch (e) { return {}; }
+  let skills = {};
+  try { skills = JSON.parse(fs.readFileSync(path.join(SKILLS, "catalog.json"), "utf8")).skills || {}; } catch (e) { skills = {}; }
+  for (const a of addonsOn()) Object.assign(skills, a.skills || {});
+  return skills;
 }
 
 function skillDescription(name) {
-  const text = read(path.join(SKILLS, name, "SKILL.md")) || "";
+  const text = read(path.join(skillPath(name), "SKILL.md")) || "";
   return ((text.match(/^description:\s*(.+)$/m) || [])[1] || "").trim();
 }
 
@@ -210,7 +261,7 @@ function skillsFor(member, catalog, spec) {
       const ok = role === "builder" ? entry.packs.includes(packOf(member, spec)) : entry.packs.some((p) => crewPacks.has(p));
       if (!ok) continue;
     }
-    if (!fs.existsSync(path.join(SKILLS, name, "SKILL.md"))) continue;
+    if (!fs.existsSync(path.join(skillPath(name), "SKILL.md"))) continue;
     out.push({ name, load: load === "on-demand" ? "on-demand" : "preload", description: skillDescription(name) });
   }
   return out;
@@ -241,7 +292,7 @@ function inlineSkills(content, skills, spec) {
   const catalog = loadCatalog();
   const ordered = skills.slice().sort((a, b) => Number(Boolean((catalog[b.name] || {}).playbook)) - Number(Boolean((catalog[a.name] || {}).playbook)));
   const parts = ordered.map((s) => {
-    const raw = fill(read(path.join(SKILLS, s.name, "SKILL.md")) || "", spec).replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+    const raw = fill(read(path.join(skillPath(s.name), "SKILL.md")) || "", spec).replace(/^---\n[\s\S]*?\n---\n/, "").trim();
     return `<!-- skill: ${s.name} -->\n` + raw.replace(/^(#{1,4}) /gm, (h, hashes) => `${"#".repeat(Math.min(hashes.length + 2, 6))} `);
   });
   const section = `## Your skills\n\nAlways part of your instructions. They come from the kit and improve with every upgrade; the team's own rules are in Team notes and the team standards, and those win.\n\n${parts.join("\n\n")}\n\n`;
@@ -441,6 +492,7 @@ function planTeamSettings(actions, project, spec = {}) {
     const fresh = Object.assign({ notes: note }, C.mergeDefaults(C.DEFAULT_SETTINGS, company ? company.settings : {}));
     fresh.mcp.servers = answers;
     if (PROFILES.includes(spec.profile)) fresh.models.profile = spec.profile;
+    for (const a of ADDONS.filter((x) => x.record)) fresh.addons[a.id] = a.on;
     return planFile(actions, project, rel, JSON.stringify(fresh, null, 2) + "\n");
   }
   let team;
@@ -454,6 +506,7 @@ function planTeamSettings(actions, project, spec = {}) {
   };
   fillIn(C.DEFAULT_SETTINGS, team, "");
   for (const [server, v] of Object.entries(answers)) if (!(server in team.mcp.servers)) { team.mcp.servers[server] = v; added.push(`mcp.servers.${server}`); }
+  for (const a of ADDONS.filter((x) => x.record)) { team.addons[a.id] = a.on; added.push(`addons.${a.id}`); }
   if (!added.length) return actions.push({ kind: "skip", path: rel, why: "exists, kept as is" });
   actions.push({ kind: "update", path: rel, why: `adds new settings: ${added.join(", ")}; the team's values are kept`, write: () => writeFile(file, JSON.stringify(team, null, 2) + "\n") });
 }
@@ -726,6 +779,8 @@ function buildPlan(project, spec, mode) {
     return actions;
   }
 
+  loadAddons(project, spec);
+
   // 1. Brain: create what's missing, never overwrite.
   const brainTpl = tpl("brain");
   for (const rel of listFiles(brainTpl)) {
@@ -734,6 +789,13 @@ function buildPlan(project, spec, mode) {
   const conventionsTpl = tpl("conventions");
   for (const rel of fs.existsSync(conventionsTpl) ? listFiles(conventionsTpl) : []) {
     planFile(actions, project, path.join(spec.brainDir, "current", "conventions", rel), fill(fs.readFileSync(path.join(conventionsTpl, rel), "utf8"), spec));
+  }
+  // An add-on that is on can bring brain files of its own, for example the person's choices for a tool.
+  for (const a of addonsOn()) {
+    const addonBrain = path.join(a.dir, "brain");
+    for (const rel of fs.existsSync(addonBrain) ? listFiles(addonBrain) : []) {
+      planFile(actions, project, path.join(spec.brainDir, rel), fill(fs.readFileSync(path.join(addonBrain, rel), "utf8"), spec));
+    }
   }
   // Each person's own folder and the scratch folder stay out of git, through an ignore file inside the brain.
   planFile(actions, project, path.join(spec.brainDir, ".gitignore"), BRAIN_IGNORE);
@@ -799,8 +861,8 @@ function buildPlan(project, spec, mode) {
 
   // 3b. The skills those crew members use, copied into the project (scenarios stay in the kit).
   for (const name of usedSkills) {
-    for (const file of listFiles(path.join(SKILLS, name)).filter((f) => f !== "evals.md")) {
-      const raw = fs.readFileSync(path.join(SKILLS, name, file), "utf8");
+    for (const file of listFiles(skillPath(name)).filter((f) => f !== "evals.md")) {
+      const raw = fs.readFileSync(path.join(skillPath(name), file), "utf8");
       const content = file.endsWith(".md") ? fill(raw, spec) : raw;
       planKitOwned(actions, project, path.join(".claude", "skills", name, file), content, before, generated, { notOurs: "a skill with this name exists and isn't managed by the crew", isOurs: (text) => text === content });
     }
@@ -817,6 +879,21 @@ function buildPlan(project, spec, mode) {
   for (const sub of ["hooks", "lib", "tools"]) {
     for (const rel of listFiles(path.join(SCRIPTS, sub))) {
       planFile(actions, project, path.join(".claude", "crew", sub, rel), fs.readFileSync(path.join(SCRIPTS, sub, rel), "utf8"), { managed: true, mode: sub === "lib" ? undefined : 0o755 });
+    }
+  }
+  // An add-on's tools go in with the crew's own. When an add-on is off, its tool and its skills are taken out,
+  // so nothing is left that could run without the guard knowing about it.
+  for (const a of ADDONS) {
+    const toolsDir = path.join(a.dir, "tools");
+    for (const rel of fs.existsSync(toolsDir) ? listFiles(toolsDir) : []) {
+      const target = path.join(".claude", "crew", "tools", rel);
+      if (a.on) planFile(actions, project, target, fs.readFileSync(path.join(toolsDir, rel), "utf8"), { managed: true });
+      else if (fs.existsSync(path.join(project, target))) actions.push({ kind: "update", path: target, why: `removed: ${a.name || a.id} is off`, write: () => fs.rmSync(path.join(project, target), { force: true }) });
+    }
+    if (a.on) continue;
+    for (const name of Object.keys(a.skills || {})) {
+      const skillDir = path.join(".claude", "skills", name);
+      if (fs.existsSync(path.join(project, skillDir, "SKILL.md"))) actions.push({ kind: "update", path: skillDir, why: `removed: ${a.name || a.id} is off`, write: () => fs.rmSync(path.join(project, skillDir), { recursive: true, force: true }) });
     }
   }
   planFile(actions, project, path.join(".claude", "crew", "VERSION"), VERSION + "\n", { managed: true });
@@ -836,6 +913,10 @@ function buildPlan(project, spec, mode) {
     // The kind of crew, and the commands that kind has on top of the ones every crew shares.
     crewType: CREW.id,
     crewCommands: CREW.commands,
+    // The add-ons that are on, and the tools among them that change something outside the folder: the guard
+    // asks the person before those, and lets only the main session use them.
+    addons: addonsOn().map((a) => a.id),
+    toolAsk: Object.assign({}, ...addonsOn().map((a) => a.asks || {})),
     company: (companyLayer() || {}).name || null,
     roster: spec.roster.map((r) => r.name),
     // The members that change the folder's own files, so the guard can name them when it sends a blocked member their way.
@@ -905,6 +986,11 @@ function planSummary(actions, project, spec) {
   for (const raw of Array.isArray(CREW.plan) ? CREW.plan : []) {
     const line = fill(String(raw), vars);
     if (!/\(\w+ not set yet\)/.test(line)) lines.push(line);
+  }
+  // What the kind's add-ons say: the ones that are on, and one that only lacks something this computer could get.
+  for (const a of ADDONS) {
+    if (a.on && a.plan) lines.push(fill(String(a.plan), vars));
+    else if (!a.on && a.available === "command" && a.missing) lines.push(fill(String(a.missing), vars));
   }
   lines.push("/crew-uninstall takes all of it out again and keeps the brain.");
   return lines;

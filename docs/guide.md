@@ -48,11 +48,13 @@ A crew is set up for what the folder is for. A folder with code gets the softwar
 | `software` | A code project | The main session, a tech lead, product, a builder per part of the code, a reviewer, security, qa, devops | study, standup, prep, why, learn, verify, spec, build, review, secure, remediate, onboard, coach |
 | `business` | Clients, documents, numbers, meetings, decisions | The main session as the desk, a researcher, a writer, an analyst, a checker | start, brief, draft, research, numbers, decide, meeting, check |
 | `school` | School study | The main session as the study partner, a materials maker, an examiner | start, explain, make, quiz, check, plan |
-| `personal` | One person's own life: family and friends, work and businesses at overview level, plans, day-to-day questions | The main session as the personal helper, a researcher, a writer. One file per person, and the person's own calendar and mail | start, today, about, plan, write, find, remember |
+| `personal` | One person's own life: family and friends, work and businesses at overview level, plans, day-to-day questions | The main session as the personal helper, a researcher, a writer. One file per person, and the person's own calendar and mail, including Apple Calendar on a Mac | start, today, about, plan, write, find, remember |
 
 The kind decides who is on the crew, what they know, how the brain is laid out and which commands the folder has. Everything else is the same for every kind: the session brief, the guard, the audit log, the cost profile, setup, upgrade and uninstall. The seven commands every crew shares are installed once for you; the commands of a folder's own crew are added to it by setup.
 
 Each kind is one folder in `skill/crews/`, and nothing outside the folder names it. A copy of the kit for a company that only writes code keeps one folder and deletes the others. To add a kind, see [skill/crews/README.md](../skill/crews/README.md). The business and personal crews are first versions.
+
+A kind can have **add-ons**: optional parts for something only some people can use. The first is Apple Calendar on a Mac, in the personal crew. Setup turns an add-on on when the computer can run it and the person has not said no, and `addons` in the team's settings switches it later.
 
 The rest of this guide describes the software crew. Each other kind has a short README in its folder.
 
@@ -194,10 +196,11 @@ At every session start, a script compares that with git and the brief says which
 | `models.profile` | balanced | Cost and speed: `economy`, `balanced` or `quality`. See Cost and speed above |
 | `models.members` | none | One member's model whatever the profile: `"<member>": "opus"`, `"sonnet"`, `"haiku"` or `"inherit"` |
 | `session.tune` | true | false: the kit sets no session limits in `.claude/settings.json` |
+| `addons` | set by setup | Optional parts of the crew, by name: true or false, for example `"apple-calendar": false` |
 | `mcp.model` | haiku | Model for the crew-mcp members |
 | `mcp.servers` | the project's own servers | Per server: `use` (main, member or off) and `writes` (false). Setup fills it from the project's `.mcp.json`. To include a server the whole team has but the project doesn't declare, add it here by name |
 
-Changes to `crew`, `crewMain`, `models`, `session` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
+Changes to `crew`, `crewMain`, `models`, `session`, `addons` and `mcp` take effect after `/crew-setup --upgrade`, in a new tab.
 
 Upgrades add new settings and never change the values a team set.
 

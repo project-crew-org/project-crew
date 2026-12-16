@@ -74,6 +74,9 @@ const DEFAULT_SETTINGS = {
     // Built-in tools crew-main leaves out unless fullTools is true. Used rarely, and each costs 1,000 to 2,000 tokens a session.
     leaveOut: ["Monitor", "Workflow", "CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "EnterWorktree", "ExitWorktree", "NotebookEdit", "ReportFindings"],
   },
+  // Optional parts of this folder's kind of crew, by name: true or false. Setup fills in the ones this computer
+  // can run. Takes effect after /crew-setup --upgrade.
+  addons: {},
   mcp: {
     model: "haiku", // model for the crew-mcp-* members: they fetch and summarise
     servers: {}, // "<server>": { "use": "main" | "member" | "off", "writes": false }

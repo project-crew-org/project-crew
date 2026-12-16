@@ -7,6 +7,7 @@ How it is built:
 - **A file per person, not an agent per person.** `crew-knowledge/current/people/<name>.md` holds what the person said about them. The helper reads the right file, and `/crew-about <name>` brings one person into focus. Questions across the family work because one helper can read them all.
 - **Work is an overview.** One file per job, business or idea. No code is written here: building something is a project of its own, with its own crew.
 - **The person's own calendar and mail.** The main session reads them to answer. Every change asks the person first, and an email is sent only after a yes to the exact text. Nothing about the connectors is written into the folder.
+- **Apple Calendar on the Mac, optional.** On a Mac with Apple's command line tools, setup adds a small tool that reads and changes the Mac's own calendar. Nothing goes over the network, and the guard asks before every change. It is in `addons/apple-calendar/`, and a person can leave it out.
 - **Two members for the long work.** `crew-researcher` finds things out and compares options; `crew-writer` drafts letters and messages. Neither can reach the calendar or mail.
 - **Private.** No password, card number or ID number is ever kept. It never buys, books, pays or signs.
 
@@ -30,6 +31,7 @@ It is set up with `/crew-setup` in a folder that is not a code project. See `set
 | What the guard protects, and what it asks about | `templates/guard.json` |
 | The members' skills | `skills/` |
 | The commands and their shortcuts | `commands/`, `shortcuts/` |
+| Optional parts, each in its own folder | `addons/` |
 | This kind's own tests | `checks.js` |
 
 This folder is the whole personal crew. Nothing outside it names it, so a copy of the kit that should not have it can delete this folder.

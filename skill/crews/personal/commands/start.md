@@ -16,7 +16,7 @@ The crew gets to know you, your people and what you are working on, so it can he
    - one file per job, business or idea in `<brainDir>/current/work/`, and domain names and other assets in `<brainDir>/current/assets.md`;
    - dates they mentioned that are not in their calendar in `<brainDir>/current/calendar.md`;
    - `<brainDir>/CURRENT-STATE.md`: replace the first line with `> **Update <today>** <one line on where things stand>`.
-4. Say in one line whether this session has a calendar and mail connector. If it has, say you will look there for anything with a date. If not, say they can connect them in their own Claude settings, and that you work from the brain until then.
+4. Settle the calendar. If `<brainDir>/current/conventions/calendar.md` exists, the crew can use Apple Calendar on this Mac: load the `crew-apple-calendar` skill, run its `calendars` command, show the list and ask which calendar is theirs, then write the answer into that file. If they don't use Apple Calendar, say they can leave it or switch the add-on off, as the house rules describe. Then say in one line whether this session also has a calendar or mail connector. With neither, say you work from the brain until one is there.
 5. Show the result in at most 10 lines: the people and the businesses you now have a file for, and what you did not keep and why (if they gave something the house rules don't allow).
 6. End with the one next step that fits best, in its own code block. For example: `/crew-about <a name>` or `/crew-today`.
 

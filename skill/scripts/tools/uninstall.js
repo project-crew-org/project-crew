@@ -202,8 +202,8 @@ function main() {
   for (const s of plan.steps) if (s.run) s.run();
   removeEmptyDirs(project, plan.dirs);
   printPlan(plan);
-  console.log("Done. Project Crew is out of this project. Start a new session: the one that is open still has the crew loaded.");
-  console.log("The kit is still installed for you. To remove it too, run ./install.sh --uninstall in the kit's folder.");
+  console.log("Done. Project Crew is out of this project. Quit Claude Code and open it again: the session that is open still has the crew loaded.");
+  console.log("The kit is still installed for you. To remove it too, run: npx project-crew uninstall (or ./install.sh --uninstall in the kit's folder, if you installed from a clone).");
 }
 
 if (require.main === module) {

@@ -1,0 +1,13 @@
+{
+  "name": "Apple Calendar on this Mac",
+  "for": "Read and change events in Apple Calendar through the Mac itself. Nothing goes over the network, and the events reach the person's phone through their own iCloud.",
+  "needs": { "platform": "darwin", "check": ["swift", "-e", "import EventKit"] },
+  "skills": {
+    "crew-apple-calendar": { "roles": { "crew-main": "on-demand" } }
+  },
+  "asks": {
+    "apple-calendar.swift": { "verbs": ["add", "change", "remove"], "what": "your Apple Calendar" }
+  },
+  "plan": "Apple Calendar on this Mac is included: the crew reads it to answer you, and asks you before every change. Say \"without Apple Calendar\" to leave it out.",
+  "missing": "Apple Calendar on this Mac is left out for now: it needs Apple's command line tools in working order. Run xcode-select --install in your terminal, then /crew-setup --upgrade."
+}

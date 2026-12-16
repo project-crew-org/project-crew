@@ -1,6 +1,10 @@
 # Project Crew
 
-A coding agent starts every session knowing only the code. A good engineer starts the day knowing the project, the decisions, the team and the craft. Project Crew closes that gap.
+**Make your Claude Code more powerful.**
+
+Using Claude Code well can take months of study. It should not be that complicated. Project Crew is a free, open source kit that handles the complex part, so you can focus on your work. A session normally starts from zero: it does not know your project, what was decided last month or the people involved, and it checks its own work. Project Crew closes that gap.
+
+Website: [projectcrew.org](https://projectcrew.org)
 
 One command, `/crew-setup`, gives any repo, or any folder of work:
 
@@ -34,6 +38,7 @@ Teammates install the kit and run `/crew-setup` in the same project. It sees the
 
 - **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
 - **One file of yours changes.** `.claude/settings.json` gets the crew's hooks and one or two session limits, and a copy of the file as it was is kept.
+- **No account, and no server of ours.** The kit is plain files in your own folder.
 - **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `npx project-crew uninstall` removes the kit from your computer.
 
 ## Read more
