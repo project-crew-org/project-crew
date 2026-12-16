@@ -245,7 +245,8 @@ const brief = (version) => {
   return spawnSync("node", [brainLoad], { input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", session_id: "u1" }), encoding: "utf8", env: Object.assign({}, process.env, { CLAUDE_PROJECT_DIR: p.root, CREW_KIT_VERSION_FILE: kitVersion }) }).stdout;
 };
 const here = read(path.join(p.root, ".claude/crew/VERSION")).trim();
-check("newer kit installed: the brief says to upgrade", /A newer Project Crew is installed \(0\.2\.0; this project has/.test(brief("0.2.0")), brief("0.2.0"));
+// A version far ahead of any real one, so this check does not depend on the kit's own version.
+check("newer kit installed: the brief says to upgrade", /A newer Project Crew is installed \(99\.0\.0; this project has/.test(brief("99.0.0")), brief("99.0.0"));
 check("same kit: no upgrade notice", !/newer Project Crew/.test(brief(here)), brief(here));
 
 // ---- the crew's skills stay out of the / menu; every command has its own shortcut

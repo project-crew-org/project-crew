@@ -20,7 +20,7 @@ Input after `learn`:
    > - CURRENT-STATE: list the facts that change, but don't edit yet.
    > Report every file you changed and every change you propose for CURRENT-STATE or contracts.
 
-3. **Approval gate** for CURRENT-STATE and contract changes: show the proposed changes and ask with AskUserQuestion: "Update CURRENT-STATE with these?" Options: Update (Recommended), Not yet.
+3. **Approval gate** for CURRENT-STATE and contract changes: make the proposed changes the end of your message, then exactly: "Reply **update** to make these changes, or **not yet**." Then stop and wait. No question dialog: it would cover what the person has to read.
 4. After approval, apply them, then run a **drift check**: search `<brainDir>/current/` for each old fact and list every file that still says it. Fix brain files directly; list code or contract files for the person.
 5. Add the meeting to the buffer's "Already captured" list. Add one line to `CHANGELOG.md`.
 6. Show a short summary, in at most 8 lines: decisions recorded (with IDs), questions opened, backlog items, drift fixed.

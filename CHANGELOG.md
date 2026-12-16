@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Apple Calendar on a Mac, for the personal crew. An optional add-on: a small tool reads and changes the Mac's own calendar, with nothing going over the network. Reading is free, the guard asks before every change, and only the main session can use it. It can find past events, so "when did we last see the dentist" gets an answer.
+- Add-ons: a kind of crew can have optional parts, each in its own folder. Setup turns one on when the computer can run it and the person has not said no.
+- When one shell command holds both a change that needs your yes and something the guard blocks, the block now wins.
+- Commands no longer put a plan above a question box, where it could not be read. `/crew-build`, `/crew-spec`, `/crew-verify`, `/crew-study`, `/crew-learn`, `/crew-remediate`, `/crew-why`, `/crew-standup` and `/crew-update` now end their message with what you have to decide, and you reply in one word.
+- After `/crew-uninstall`, the closing lines say how to remove the kit when it was installed with `npx project-crew`.
+- The readme opens with what the kit is for anyone, not only for people who write code.
+
 ## 0.1.0
 
 First release.
@@ -17,9 +26,6 @@ First release.
 - Kinds of crew. Setup asks what a folder is for and installs the crew for it: `software` for code, `business` for clients, documents, numbers and decisions, `school` for study, and `personal` for one person's own life: family and friends, work at overview level, plans and day-to-day questions, with their own calendar and mail. Each kind is one folder with its own members, brain layout, skills and commands, so a copy of the kit can keep only the kinds it needs. Seven commands work everywhere, and a folder shows only its own crew's commands on top.
 - Cost and speed are set up for you. Each member runs on the model its job needs, sessions get a limit at which they are summarised, and a hook tells the summary what to keep. One setting, `models.profile`, switches between `economy`, `balanced` and `quality`, and `models.members` sets one member's model.
 - Sending, forwarding or responding through an MCP server asks a person first, in every kind of crew.
-- Apple Calendar on a Mac, for the personal crew. An optional add-on: a small tool reads and changes the Mac's own calendar, with nothing going over the network. Reading is free, the guard asks before every change, and only the main session can use it. It can find past events, so "when did we last see the dentist" gets an answer.
-- Add-ons: a kind of crew can have optional parts, each in its own folder. Setup turns one on when the computer can run it and the person has not said no.
-- When one shell command holds both a change that needs your yes and something the guard blocks, the block now wins.
 - Licensed under Apache 2.0. A copy of the licence goes into each project with the crew's files.
 - Install with one line: `npx project-crew`. `/crew-update` then updates from npm. A clone with `./install.sh` still works, for people who work on the kit.
 - Setup, upgrade and uninstall no longer hide their plan behind a question box. The plan is the message, and you reply `apply` or `remove`.

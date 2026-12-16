@@ -28,7 +28,7 @@ Keep it short. The person should be able to read the result in half a minute: th
    - the path of the full result.
 
    Don't list the claims that are true, and don't list what couldn't be checked: give the count. Don't show the three headings from step 5 when they are empty.
-7. **Approval.** One question with AskUserQuestion: "Apply the <k> corrections and mark these <n> files verified today?" Options: Apply all (Recommended when the corrections are clear), Let me choose per file, Not now. Only when the person wants to choose, ask a second question (multiSelect) with one option per file.
+7. **Approval.** Make the result from step 6 the end of your message, then exactly: "Reply **apply** to make the <k> corrections and mark these <n> files verified today, **choose** to pick file by file, or **not now**." Then stop and wait. No question dialog: it would cover what the person has to read. On `choose`, list the files with a number each and ask which numbers to apply.
 8. **Apply** only what was approved, and nothing else: make the edits, and set the line to `Covers: <paths>. Verified: <today> (<branch> <commit>).` Claims nobody could check from code stay as they are, and the section keeps its old date for those, with a line `Needs a person to confirm: <claim> (<who>)`. An edit nobody asked for is never part of "Apply all": the person asks for it by name.
 9. You add the write-back, once: one line to `CHANGELOG.md` with `node .claude/crew/tools/changelog.js "Verified <n> brain sections against the code; <m> facts corrected"`.
 

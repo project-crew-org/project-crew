@@ -22,7 +22,7 @@ Input: optional day after `standup`. Default: the last working day before today.
    ```
 
    At most 6 lines. No ticket numbers, links or decision IDs. Say where a decision came from when it matters ("from the design review"). Don't list things that didn't happen.
-5. Ask with AskUserQuestion: "Add today's plan to your daily log?" Options: "Add it" (runs `node .claude/crew/tools/daily-log.js "<item>" --todo` once per Today item, which adds them under today's heading in the log's own format), "No".
+5. End your message with one more line: "Reply **add** to put today's plan in your daily log." No question dialog: it would cover the standup. On `add`, run `node .claude/crew/tools/daily-log.js "<item>" --todo` once per Today item, which adds them under today's heading in the log's own format.
 
 ## Rules
 

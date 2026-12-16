@@ -31,7 +31,7 @@ Run it once after setup, and again with `--refresh` after big changes. With one 
    - one line: how many questions the crew has for the team, and the two that matter most;
    - one line each, only when there is something: proposed team-standards lines (the count), things nobody could check (the count);
    - the path of the full report.
-7. **Ask once**, with one AskUserQuestion call of at most three questions: add the questions to the open-questions register (Add them (Recommended), Not now); write the proposed team-standards lines (only when there are some); add the `Covers:` lines to CURRENT-STATE, keeping each section's `Verified:` date. Nothing is written to the register, the standards or CURRENT-STATE before the person says yes.
+7. **Ask once**, at the end of the same message, as a numbered list of at most three things you can do next: (1) add the crew's questions to the open-questions register; (2) write the proposed team-standards lines (only when there are some); (3) add the `Covers:` lines to CURRENT-STATE, keeping each section's `Verified:` date. Then exactly: "Reply with the numbers you want, for example **1 and 3**, **all**, or **none**." Then stop and wait. No question dialog: it would cover what the person has to read. Nothing is written to the register, the standards or CURRENT-STATE before the person says yes.
 8. Add one line to `CHANGELOG.md`.
 
 ## Rules

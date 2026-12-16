@@ -120,10 +120,11 @@ out = spawnSync("node", [path.join(tools, "crew-list.js"), "--details", "--proje
 check("crew-list: names each member with its model and skills", /^crew-tech-lead  Tech lead, opus$/m.test(out) && /^crew-java-backend  Backend engineer, sonnet$/m.test(out) && /Skills: crew-team-charter, crew-standards-general, crew-standards-java/.test(out), out);
 check("crew-list: what each may change, and study notes", /crew-qa  QA engineer[\s\S]*?May change: only crew-knowledge\/\*\*/.test(out) && /crew-qa  QA engineer[\s\S]*?Study notes: updated/.test(out) && /crew-tech-lead[\s\S]*?Study notes: not yet/.test(out), out);
 const kitV = path.join(dir, "kit-VERSION");
-fs.writeFileSync(kitV, "0.2.0\n");
+// A version far ahead of any real one, so this check does not depend on the kit's own version.
+fs.writeFileSync(kitV, "99.0.0\n");
 out = spawnSync("node", [path.join(tools, "crew-list.js"), "--details", "--project", lp], { encoding: "utf8", env: Object.assign({}, process.env, { CREW_KIT_VERSION_FILE: kitV }) }).stdout;
 check("crew-list: ends with the study command for members without notes", /^No study notes yet for crew-tech-lead[^\n]*Run: \/crew-study crew-tech-lead/m.test(out) && !/Run: \/crew-study[^\n]*\bcrew-qa\b/.test(out), out);
-check("crew-list: says when a newer kit is installed", /A newer kit is installed \(0\.2\.0\)\. Run: \/crew-setup --upgrade/.test(out), out);
+check("crew-list: says when a newer kit is installed", /A newer kit is installed \(99\.0\.0\)\. Run: \/crew-setup --upgrade/.test(out), out);
 out = spawnSync("node", [path.join(tools, "crew-list.js"), "--project", dir], { encoding: "utf8" }).stdout;
 check("crew-list outside a crew: says to set it up", /isn't set up here yet/.test(out), out);
 

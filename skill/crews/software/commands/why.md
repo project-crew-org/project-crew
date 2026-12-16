@@ -23,7 +23,7 @@ Input: everything after `why`. It can be a decision ID (for example `D7` or `Q16
    > - **Found in git only:** give what the commits show, marked "reconstructed from git, not confirmed".
 
 3. Show the tech lead's answer as it is, in the voice of `voice.md`.
-4. If the answer was **reconstructed from git**, ask with AskUserQuestion: "Record this as a decision?" Options: "Record it, marked needs confirmation" (adds a row to the Decided table with "Reconstructed from git, needs confirmation" in the Source column), "Not now". Never record it without the person's yes.
+4. If the answer was **reconstructed from git**, end your message with one more line: "Reply **record** to save this as a decision, marked as needing confirmation." No question dialog: it would cover the answer. On `record`, add a row to the Decided table with "Reconstructed from git, needs confirmation" in the Source column. Never record it without the person's yes.
 
 ## Rules
 
