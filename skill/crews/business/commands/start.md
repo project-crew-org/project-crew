@@ -20,5 +20,6 @@ The crew gets to know the business: what it does, who it works with, what is on.
 
 ## Rules
 
+- **It only adds.** When this command runs again, what is already in the brain stays: never delete or rewrite a file or a line that is there. Add what is new. If something the person says now disagrees with a line, show both and ask which is right.
 - Write only what the person said or what the files show. Don't guess a client, a date or a price.
 - One line to the daily log with `node .claude/crew/tools/daily-log.js "<line>"`.

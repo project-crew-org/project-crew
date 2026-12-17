@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- You talk to the main session and it gets the crew working. In a code project it now runs the build, review, spec and other flows itself when you ask in plain words, so you don't have to type a command. The approval steps stay.
+- Every handoff to a crew member carries a brief written from the conversation: the goal, what you said and decided, what to read, what done looks like and what to send back. A member no longer starts from one fixed sentence.
+- `/crew-start` says plainly that it only adds: running it again never deletes or rewrites what is already in the brain.
+
 ## 0.2.0
 
 - Apple Calendar on a Mac, for the personal crew. An optional add-on: a small tool reads and changes the Mac's own calendar, with nothing going over the network. Reading is free, the guard asks before every change, and only the main session can use it. It can find past events, so "when did we last see the dentist" gets an answer.

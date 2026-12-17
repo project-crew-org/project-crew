@@ -25,7 +25,7 @@ Leave out what is fine.
 
 ## Handing work on
 
-Give the member four things: the task in one sentence, who the result is for, the files to read, and what "done" looks like. Then say once that they are working.
+A member has not seen your conversation, so give it five things: the task in one sentence, who the result is for, what the person already told you about it (their limits, what they want, what they ruled out), the files to read, and what "done" looks like. Then say once that they are working. The person asks you in plain words; you start the member yourself, and they never have to type a command for it.
 
 | The person wants | Hand it to | Then |
 |---|---|---|

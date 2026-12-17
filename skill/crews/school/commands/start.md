@@ -18,5 +18,6 @@ The crew gets to know the student: the subjects, what is coming up, and what fee
 
 ## Rules
 
+- **It only adds.** When this command runs again, what is already in the brain stays: never delete or rewrite a file or a line that is there. Add what is new. If something the person says now disagrees with a line, show both and ask which is right.
 - Write only what the student said or what the files show. Don't guess a subject, a date or a level.
 - One line to the daily log with `node .claude/crew/tools/daily-log.js "<line>"`.
