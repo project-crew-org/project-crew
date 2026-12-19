@@ -1,12 +1,12 @@
 # Project Crew
 
-**Make your Claude Code more powerful.**
+**Make Claude Code and Codex more powerful.**
 
-Using Claude Code well can take months of study. It should not be that complicated. Project Crew is a free, open source kit that handles the complex part, so you can focus on your work. A session normally starts from zero: it does not know your project, what was decided last month or the people involved, and it checks its own work. Project Crew closes that gap.
+Using an AI agent well can take months of study. It should not be that complicated. Project Crew is a free, open source kit that handles the complex part, so you can focus on your work. A session normally starts from zero: it does not know your project, what was decided last month or the people involved, and it checks its own work. Project Crew closes that gap.
 
 Website: [projectcrew.org](https://projectcrew.org)
 
-One command, `/crew-setup`, gives any repo, or any folder of work:
+One command, `/crew-setup` (`$crew-setup` in Codex), gives any repo, or any folder of work:
 
 - **A brain:** the project's current state, decisions, meetings and your daily log, in its own `crew-knowledge/` folder. It can learn from the team's existing docs without moving them. Every session starts briefed from it.
 - **A crew:** a main agent your sessions start as, a tech lead, a product agent, a builder for each part of the code, a code reviewer, a security reviewer, a QA engineer and a DevOps engineer. Each has its own skills, model and limits, and none of them judges its own work.
@@ -14,6 +14,7 @@ One command, `/crew-setup`, gives any repo, or any folder of work:
 
 The crew prepares, builds and reviews. People decide.
 
+- **Not tied to one tool.** The brain, the crew and the guard live in the project. Open it with Claude Code, with Codex, or with both: the crew knows the same things and keeps the same rules.
 - **For more than code.** Setup asks what the folder is for and installs the crew for it: `software`, `business`, `school` or `personal`. Each kind is one folder in the kit, so a copy can keep only the kinds it needs.
 - **Cost is handled.** Each member runs on the model its job needs, and long sessions are summarised with what matters kept. One setting changes it: economy, balanced or quality.
 - **One standard for many teams.** A company can add its own rules and guard on top, for every team at once.

@@ -7,6 +7,7 @@
 - In Codex you trust the folder and approve the crew's hooks with `/hooks` before the guard runs. Setup says so in its plan and again when it is done.
 - `npx project-crew` adds the crew's shared commands to Codex when Codex is on the computer.
 - `/crew-uninstall` takes the crew out of both tools and puts `.codex/hooks.json` back as it was.
+- A teammate who runs setup from one tool in a project that was set up from the other gets the crew for their tool too, not only their personal layer.
 - Not in Codex yet: helper members for MCP servers, the voice check, the write-back reminder and the note on text from outside.
 
 ## 0.2.1

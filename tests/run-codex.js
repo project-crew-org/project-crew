@@ -219,6 +219,7 @@ write(codexHome, ".agents/skills/crew-list/SKILL.md", "---\nname: crew-list\ndes
 r = install(codexHome);
 const userSetup = read(codexHome, ".agents/skills/crew-setup/SKILL.md") || "";
 check("on a computer with Codex the shared commands are added for it", r.code === 0 && shared.filter((s) => s !== "crew-list").every((s) => has(codexHome, `.agents/skills/${s}/SKILL.md`) && has(codexHome, `.agents/skills/${s}/agents/openai.yaml`)) && /there the command is \$crew-setup/.test(r.out), r.out + list(codexHome, ".agents/skills").join(", "));
+check("the setup command says what to do in a project that was set up from the other tool", /does not list `codex`, it was set up from another tool: this is an upgrade that adds Codex, then a join/.test(userSetup) && /It exists, but not for the tool you are running in/.test(fs.readFileSync(path.join(kit, "commands/setup.md"), "utf8")), userSetup);
 check("the setup command tells Codex to set the crew up for Codex", /"tools": \["codex"\]/.test(userSetup) && userSetup.includes("~/.claude/skills/crew/commands/setup.md") && /outside the sandbox/.test(userSetup), userSetup);
 check("a skill of the person's own with the same name is left alone", read(codexHome, ".agents/skills/crew-list/SKILL.md").includes("Mine.") && /Skipped .*crew-list/.test(r.out), r.out);
 r = install(codexHome, "uninstall");

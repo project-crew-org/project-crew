@@ -52,7 +52,7 @@ function shortcut(claudeShortcut, commandFile) {
     "",
     `1. Read \`~/.claude/skills/crew/SKILL.md\` for the rules every command follows. In its step 5, when the folder has no crew yet and this command is \`setup\`, carry on.`,
     `2. Read \`~/.claude/skills/crew/${commandFile}\` and follow it.`,
-    command === "setup" ? "3. You are Codex, so the setup spec gets `\"tools\": [\"codex\"]`. If `.claude/crew/config.json` already lists other tools, the script keeps them." : "",
+    command === "setup" ? "3. You are Codex, so the setup spec gets `\"tools\": [\"codex\"]`. If `.claude/crew/config.json` already lists other tools, the script keeps them. If the folder has a crew whose `tools` does not list `codex`, it was set up from another tool: this is an upgrade that adds Codex, then a join." : "",
     "",
     NOTES,
     "",

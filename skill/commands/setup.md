@@ -11,6 +11,7 @@ This file holds the steps every kind of crew shares. What is particular to one k
 
 Check if `.claude/crew/config.json` exists.
 - **It exists:** this is a teammate joining (or an upgrade). Go to **Join** at the end. With `--codex` it is an upgrade that adds Codex: go to **Upgrade** and add `"tools": ["claude", "codex"]` to the spec.
+- **It exists, but not for the tool you are running in:** its `tools` does not list this tool (`claude` for Claude Code, `codex` for Codex; a config with no `tools` is for Claude Code only). A teammate set the crew up from the other tool. Go to **Upgrade**, add this tool to the spec's `tools`, and after it is applied do **Join** for this person.
 - **It doesn't:** continue with step 2.
 
 ## 2. What kind of crew (read only)

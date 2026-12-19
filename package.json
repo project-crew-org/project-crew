@@ -1,7 +1,7 @@
 {
   "name": "project-crew",
   "version": "0.3.0",
-  "description": "Make your Claude Code more powerful: a memory, a crew of specialist agents and a guard for a project or any folder of work.",
+  "description": "Make Claude Code and Codex more powerful: a memory, a crew of specialist agents and a guard for a project or any folder of work.",
   "bin": {
     "project-crew": "bin/project-crew.js"
   },
