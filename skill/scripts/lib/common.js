@@ -22,7 +22,13 @@ function readStdin() {
 }
 
 function projectDir(payload) {
-  return process.env.CLAUDE_PROJECT_DIR || (payload && payload.cwd) || process.cwd();
+  if (process.env.CLAUDE_PROJECT_DIR) return process.env.CLAUDE_PROJECT_DIR;
+  // A tool that gives only the folder the session is in: the project is the nearest folder upward that has a crew.
+  const start = (payload && payload.cwd) || process.cwd();
+  for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, ".claude", "crew", "config.json"))) return dir;
+    if (dir === path.dirname(dir)) return start;
+  }
 }
 
 function crewDir(project) {

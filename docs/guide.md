@@ -204,6 +204,28 @@ Changes to `crew`, `crewMain`, `models`, `session`, `addons` and `mcp` take effe
 
 Upgrades add new settings and never change the values a team set.
 
+## Using the crew from Codex
+
+A crew can be set up for Claude Code, for Codex, or for both in the same project. The brain, the guard's rules, the audit log and the team's settings are one copy, shared. Each tool gets the crew where it looks for it.
+
+| | Claude Code | Codex |
+|---|---|---|
+| Members | `.claude/agents/crew/` | `.codex/agents/crew-*.toml` |
+| Skills and commands | `.claude/skills/crew-*`, called as `/crew-build` | `.agents/skills/crew-*`, called as `$crew-build` |
+| Hooks | `.claude/settings.json` | `.codex/hooks.json` |
+| Rules and the main session's playbook | a rules file and the `crew-main` agent | given to the session when it starts |
+
+To get it: in Codex, type `$crew-setup` in the project. The installer adds that command when Codex is on the computer, so run `npx project-crew` again if you installed Codex later. In Claude Code, `/crew-setup --codex` adds Codex to a project. Then, in Codex, trust the folder and approve the crew's hooks with `/hooks`. Until you do, the guard does not run there.
+
+What is different in Codex today:
+
+- **The guard blocks where it would ask.** Codex cannot stop a tool call to ask you. What the guard asks about in Claude Code, it blocks in Codex and says why. You do that step yourself.
+- **Setup asks to leave the sandbox.** Codex does not let a command write into `.codex/`, so setup, update and uninstall ask for your approval to run outside the sandbox. The script checks first and changes nothing if it may not write there.
+- **Three hooks run:** the session brief, the guard and the audit log. The voice check, the write-back reminder and the note on text from outside do not run yet.
+- **No helper members for MCP servers** yet.
+- **Models.** Codex uses its own model. A member's place in the cost profile becomes how much thinking it gets: low, medium or high.
+- **Team notes** are changed in the member's own file: `.claude/agents/crew/<name>.md`, or `.claude/crew/agents/<name>.md` in a project set up for Codex only. The next setup or update copies them into the Codex agent.
+
 ## Upgrades
 
 `/crew-update` in the project: it checks the kit's repository for a newer version, shows what's new, updates the kit after you say yes, and then runs the upgrade. The upgrade refreshes the agents, skills and scripts, and shows the plan before writing. It never touches the brain, `guard.json`, the team's settings (except to add new ones), the team charter, team standards or any agent's Team notes.

@@ -29,6 +29,9 @@ function modifyTargets(name, args) {
 const WRAPPERS = new Set(["timeout", "env", "nice", "nohup", "command", "sudo", "time", "exec", "stdbuf"]);
 const MCP_READ_VERBS = new Set(["get", "list", "search", "read", "fetch", "find", "query", "describe", "view", "show", "browse", "lookup", "check", "count"]);
 
+// The hook is started with "--tool codex" in a project used from Codex. Claude Code needs no flag.
+const TOOL = (() => { const i = process.argv.indexOf("--tool"); return i >= 0 ? String(process.argv[i + 1] || "") : "claude"; })();
+
 const DEFAULT_GUARD = {
   enabled: true,
   protectedBranches: ["main", "master", "develop", "release/*"],
@@ -72,6 +75,10 @@ function loadGuard(project) {
     // The team's secretAllow cannot open a file the company calls a secret; only the company's own can.
     guard.companySecrets = { paths: Array.isArray(company.secretPaths) ? company.secretPaths : [], allow: union(DEFAULT_GUARD.secretAllow, company.secretAllow) };
   }
+  // The files that set the crew up for Codex are protected like the ones for Claude Code, also in a project
+  // whose guard.json was written before Codex was supported.
+  for (const p of [".codex/hooks.json", ".codex/config.toml", ".codex/rules/**"]) if (!(guard.selfProtectedPaths || []).includes(p)) guard.selfProtectedPaths = (guard.selfProtectedPaths || []).concat([p]);
+  for (const p of [".codex/agents/crew-*.toml", ".agents/skills/crew-*/**"]) if (!(guard.crewDefinitionPaths || []).includes(p)) guard.crewDefinitionPaths = (guard.crewDefinitionPaths || []).concat([p]);
   // The company's rules file is one of the crew's definition files, also in a project whose guard.json is older.
   if (!(guard.crewDefinitionPaths || []).includes(".claude/rules/crew-company.md")) guard.crewDefinitionPaths = (guard.crewDefinitionPaths || []).concat([".claude/rules/crew-company.md"]);
   guard.builders = Array.isArray(cfg.builders) ? cfg.builders.filter((n) => typeof n === "string" && n) : [];
@@ -146,7 +153,7 @@ function checkFileTool(tool, input, cwd, guard, project, agent) {
   if (secret) return deny(`Blocked by crew guard: ${path.basename(target)} looks like a secret (${secret}). Secrets stay out of the AI's context.`, "secret-file");
   if (WRITE_TOOLS.has(tool)) {
     const self = isSelfProtected(target, cwd, guard, project);
-    if (self) return deny(`Blocked by crew guard: ${self} is crew or Claude settings. A person changes these, not an agent.`, "self-protect");
+    if (self) return deny(`Blocked by crew guard: ${self} is crew or ${appOf(self)} settings. A person changes these, not an agent.`, "self-protect");
     if (isCrewDefinition(target, cwd, guard, project)) return crewDefinitionDecision(target, agent);
     const agentRule = guard.agentRules[agent];
     if (agentRule && agentRule.writeOnly) {
@@ -157,6 +164,32 @@ function checkFileTool(tool, input, cwd, guard, project, agent) {
     }
   }
   return null;
+}
+
+// Codex changes files with one "apply_patch" call. The patch names each file it adds, changes, deletes or
+// moves. Each one is checked as a write. A patch whose files can't be read is blocked.
+// Whose settings a protected file is, for the words of a block.
+const appOf = (file) => (/(^|\/)\.(codex|agents)\//.test(String(file)) ? "Codex" : "Claude");
+
+function patchTargets(text) {
+  const out = [];
+  for (const line of String(text || "").split("\n")) {
+    const m = line.match(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/);
+    if (m) out.push(m[1]);
+  }
+  return out;
+}
+
+function checkPatch(input, cwd, guard, project, agent) {
+  const targets = patchTargets(input.command || input.patch || input.input);
+  if (!targets.length) return deny("Blocked by crew guard: this patch does not say which files it changes.", "guard-error");
+  let asking = null;
+  for (const t of targets) {
+    const d = checkFileTool("Write", { file_path: t }, cwd, guard, project, agent);
+    if (d && d.kind === "deny") return d;
+    if (d && !asking) asking = d;
+  }
+  return asking;
 }
 
 function checkSearchTool(tool, input, cwd, guard, project) {
@@ -464,7 +497,7 @@ function checkSegment(seg, cwd, guard, project, agent) {
       return deny(`Blocked by crew guard: reading or writing ${r.target} through the shell. It looks like a secret.`, "secret-file");
     }
     if (r.op !== "<" && isSelfProtected(r.target, cwd, guard, project)) {
-      return deny(`Blocked by crew guard: writing ${r.target}. A person changes crew and Claude settings.`, "self-protect");
+      return deny(`Blocked by crew guard: writing ${r.target}. A person changes crew and ${appOf(r.target)} settings.`, "self-protect");
     }
     if (r.op !== "<" && isCrewDefinition(r.target, cwd, guard, project)) return crewDefinitionDecision(r.target, agent);
   }
@@ -484,7 +517,7 @@ function checkSegment(seg, cwd, guard, project, agent) {
     for (const w of args) {
       for (const cand of wordPathCandidates(w)) {
         if (isSelfProtected(cand, cwd, guard, project)) {
-          return deny(`Blocked by crew guard: ${name} on ${cand}. A person changes crew and Claude settings.`, "self-protect");
+          return deny(`Blocked by crew guard: ${name} on ${cand}. A person changes crew and ${appOf(cand)} settings.`, "self-protect");
         }
         if (isCrewDefinition(cand, cwd, guard, project)) return crewDefinitionDecision(cand, agent);
       }
@@ -592,6 +625,7 @@ function decide(payload, project) {
   if (FILE_TOOLS.has(tool)) return checkFileTool(tool, input, cwd, guard, project, agent);
   if (tool === "Grep" || tool === "Glob") return checkSearchTool(tool, input, cwd, guard, project);
   if (tool === "Bash") return checkBash(input, cwd, guard, project, agent);
+  if (tool === "apply_patch") return checkPatch(input, cwd, guard, project, agent);
   if (tool.startsWith("mcp__")) return checkMcp(tool, guard, agent, project);
   return null;
 }
@@ -602,6 +636,11 @@ function target(payload) {
 }
 
 function emit(decision, payload, project) {
+  // Codex has no way for a hook to ask the person: an "ask" is let through there. So under Codex a question
+  // becomes a block, with words that say why and what the person can do.
+  if (TOOL === "codex" && decision.kind === "ask") {
+    decision = deny(`${decision.reason.replace(/^Crew guard: /, "Blocked by crew guard: ").replace(/ Approve only if[^.]*\./, "")} Codex cannot stop to ask you here, so the crew does not do this. If you want it done, do it yourself, outside the crew.`, decision.rule);
+  }
   if (!process.env.CREW_SELFTEST) C.appendLine(C.auditFile(project), {
     ts: new Date().toISOString(),
     session: payload && payload.session_id,
@@ -634,4 +673,5 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { decide, splitShell, stripWrappers, checkMcp, DEFAULT_GUARD };
+module.exports = {
+  patchTargets, decide, splitShell, stripWrappers, checkMcp, DEFAULT_GUARD };

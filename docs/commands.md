@@ -8,6 +8,7 @@ Type `/crew-` to see every command with what it does. Seven commands work in any
 |---|---|---|
 | `/crew-setup` | `/crew-setup` | Reads the repo, picks the recommended defaults, shows the write plan with what it chose and where to change each, and builds the brain, crew and guard after you approve. `--ask` lets you choose up front. In a project that already has a crew, it adds only your personal layer |
 | `/crew-update` | `/crew-update` | Checks for a newer kit, shows what's new, updates the kit after you say yes, then offers the upgrade plan for this project |
+| `/crew-setup --codex` | `/crew-setup --codex` | Sets the crew up for Codex as well: the same members, skills, commands and guard, and one brain. In Codex the commands are called with `$`, for example `$crew-setup` |
 | `/crew-setup --upgrade` | `/crew-setup --upgrade` | Refreshes the crew to the installed kit version. Shows the plan first. Never touches the brain or the team's files |
 | `/crew-study` | `/crew-study`, `/crew-study qa --refresh` | The crew's first days: each member studies the project for its role and writes notes in `crew-knowledge/current/crew/`. Brings back questions for the team |
 | `/crew-onboard` | `/crew-onboard backend` | A one-page start guide for a new person: what the project is, what to read, how to run it, who to ask, good first tasks |

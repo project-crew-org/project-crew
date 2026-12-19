@@ -53,7 +53,8 @@ function list(project) {
   const brain = cfg.brainDir || C.DEFAULT_BRAIN_DIR;
   const names = cfg.roster && cfg.roster.length ? cfg.roster.map((r) => (typeof r === "string" ? r : r.name)) : [];
   const members = names.map((name) => {
-    const file = path.join(project, ".claude", "agents", "crew", `${name}.md`);
+    // A project that is not set up for Claude Code keeps each member's file in the crew's own folder.
+    const file = [path.join(project, ".claude", "agents", "crew", `${name}.md`), path.join(C.crewDir(project), "agents", `${name}.md`)].find((f) => fs.existsSync(f)) || path.join(project, ".claude", "agents", "crew", `${name}.md`);
     const text = read(file);
     const fm = frontmatter(text);
     const notesFile = path.join(project, brain, "current", "crew", `${name}.md`);

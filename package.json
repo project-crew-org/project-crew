@@ -1,6 +1,6 @@
 {
   "name": "project-crew",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Make your Claude Code more powerful: a memory, a crew of specialist agents and a guard for a project or any folder of work.",
   "bin": {
     "project-crew": "bin/project-crew.js"
@@ -19,7 +19,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup.js && node tests/run-tools.js && node tests/run-packs.js && node tests/run-skills.js && node tests/run-freshness.js && node tests/run-uninstall.js && node tests/run-crews.js && node tests/run-company.js && node tests/run-install.js && node tests/run-hygiene.js"
+    "test": "node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup.js && node tests/run-tools.js && node tests/run-packs.js && node tests/run-skills.js && node tests/run-freshness.js && node tests/run-uninstall.js && node tests/run-crews.js && node tests/run-company.js && node tests/run-install.js && node tests/run-codex.js && node tests/run-hygiene.js"
   },
   "repository": {
     "type": "git",
@@ -31,6 +31,7 @@
   },
   "keywords": [
     "claude-code",
+    "codex",
     "agents",
     "team",
     "knowledge-base",

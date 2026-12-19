@@ -34,10 +34,12 @@ The crew prepares, builds and reviews. People decide.
 
 Teammates install the kit and run `/crew-setup` in the same project. It sees the crew is there and only adds their personal layer.
 
+**Using Codex?** The same crew works there, with the same brain and the same guard. In Codex, type `$crew-setup` in the project. In Claude Code, `/crew-setup --codex` adds Codex to a project. [What is different in Codex](docs/guide.md#using-the-crew-from-codex).
+
 ## Safe to try
 
-- **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. Your own agents, skills and rules are not touched, and `CLAUDE.md` and `.gitignore` are never edited.
-- **One file of yours changes.** `.claude/settings.json` gets the crew's hooks and one or two session limits, and a copy of the file as it was is kept.
+- **It keeps to itself.** Everything it adds is in a place with "crew" in the name: `crew-knowledge/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/crew*.md`. Set up for Codex, it also adds `.codex/agents/crew-*` and `.agents/skills/crew-*`. Your own agents, skills and rules are not touched, and `CLAUDE.md`, `AGENTS.md` and `.gitignore` are never edited.
+- **One file of yours changes.** `.claude/settings.json` gets the crew's hooks and one or two session limits, and a copy of the file as it was is kept. For Codex it is `.codex/hooks.json`, in the same way.
 - **No account, and no server of ours.** The kit is plain files in your own folder.
 - **One command removes it.** `/crew-uninstall` shows a plan and takes out exactly what setup added. Your brain and your files stay. `npx project-crew uninstall` removes the kit from your computer.
 

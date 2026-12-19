@@ -11,6 +11,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const C = require("../lib/common");
+const X = require("../lib/codex");
 
 const KIT = path.resolve(__dirname, "..", "..");
 const SHARED_TEMPLATES = path.join(KIT, "templates");
@@ -134,11 +135,11 @@ function companyLayer() {
 
 // The company's rules, guard and standards, written into the project. They are the company's, not the team's:
 // a team adds its own rules next to them and cannot take from them.
-function planCompany(actions, project, spec) {
+function planCompany(actions, project, spec, forClaude = true) {
   const company = companyLayer();
   if (!company) return null;
   const vars = Object.assign({}, spec, { companyName: company.name });
-  const rules = read(path.join(COMPANY, "rules.md"));
+  const rules = forClaude ? read(path.join(COMPANY, "rules.md")) : null;
   if (rules !== null) {
     const existing = read(path.join(project, COMPANY_RULES_FILE));
     if (existing !== null && !existing.includes(COMPANY_RULES_MARK)) actions.push({ kind: "skip", path: COMPANY_RULES_FILE, why: "a rules file with this name exists and isn't the crew's" });
@@ -184,6 +185,50 @@ function applyModel(content, member, models) {
   if (i < 0) return content;
   fm[i] = `model: ${modelFor(fm[i].replace(/^model:\s*/, "").trim(), member, models)}`;
   return `---\n${fm.join("\n")}\n---\n${content.slice(m[0].length)}`;
+}
+
+// ---- Tools. A project's crew can be used from Claude Code, from Codex, or from both. The brain, the guard's
+// rules and the crew's own folder (.claude/crew/) are shared. Each tool gets the agents, skills and hooks where
+// it looks for them. A tool the project already has is never dropped by a later setup.
+const TOOLS = ["claude", "codex"];
+const CODEX_HOOKS_FILE = path.join(".codex", "hooks.json");
+const CODEX_SESSION_FILE = path.join(".claude", "crew", "codex-session.md");
+const CREW_AGENTS_DIR = path.join(".claude", "crew", "agents");
+function toolsOf(project, spec) {
+  const cfg = C.readJson(path.join(project, ".claude", "crew", "config.json"), null);
+  const had = cfg ? (Array.isArray(cfg.tools) && cfg.tools.length ? cfg.tools : ["claude"]) : [];
+  const asked = Array.isArray(spec.tools) ? spec.tools : [];
+  const all = [...new Set(had.concat(asked))].filter((t) => TOOLS.includes(t));
+  return all.length ? all : ["claude"];
+}
+
+// Codex keeps its hooks in a file of its own. The crew's are added next to any the project already has, and
+// what the crew did to the file is kept, so an uninstall can undo exactly that.
+function planCodexHooks(actions, project, prior = {}) {
+  const rel = CODEX_HOOKS_FILE;
+  const file = path.join(project, rel);
+  const raw = read(file);
+  let existing = null;
+  if (raw !== null) {
+    try { existing = JSON.parse(raw); } catch (e) { throw new Error(`${rel} is not valid JSON; fix it before setup`); }
+  }
+  const next = JSON.stringify(mergedSettings(existing, { hooks: X.hooks() }), null, 2) + "\n";
+  const info = prior.codexHooks || { file: rel.split(path.sep).join("/"), createdByCrew: raw === null, original: raw === null ? null : path.join(BACKUPS_DIR, `${rel}.before-crew`).split(path.sep).join("/") };
+  if (raw === next) { actions.push({ kind: "skip", path: rel, why: "crew hooks up to date" }); return info; }
+  actions.push({
+    kind: raw === null ? "create" : "merge",
+    path: rel,
+    why: `${Object.keys(X.hooks()).length} hook events for Codex${raw === null ? "" : "; your other hooks are kept, and the file as it was is saved in .claude/crew/backups/"}`,
+    write: () => {
+      if (raw !== null) {
+        const original = path.join(project, BACKUPS_DIR, `${rel}.before-crew`);
+        if (!prior.codexHooks && !fs.existsSync(original)) writeFile(original, raw);
+        else backup(project, rel, raw);
+      }
+      writeFile(file, next);
+    },
+  });
+  return info;
 }
 
 // ---- Add-ons: an optional part of a kind of crew, for example a tool that only one kind of computer can run.
@@ -664,15 +709,15 @@ function readManifest(project) {
 
 // What the crew added to the project outside its own two folders: the files it created, the folders that
 // were not there before, and what it did to settings.json. /crew-uninstall reads it and removes exactly that.
-function planManifest(actions, project, spec, prior, settingsInfo) {
+function planManifest(actions, project, spec, prior, settingsInfo, codexHooks) {
   const norm = (p) => p.split(path.sep).join("/");
   const brainDir = norm(spec.brainDir);
   const own = (p) => p === ".claude/crew" || p.startsWith(".claude/crew/") || p === brainDir || p.startsWith(brainDir + "/");
-  const created = actions.filter((x) => x.kind === "create").map((x) => norm(x.path)).filter((p) => !own(p) && p !== norm(SETTINGS_FILE));
+  const created = actions.filter((x) => x.kind === "create").map((x) => norm(x.path)).filter((p) => !own(p) && p !== norm(SETTINGS_FILE) && p !== norm(CODEX_HOOKS_FILE));
   const files = [...new Set((prior.files || []).concat(created))].sort();
   const dirs = new Set(prior.dirs || []);
   if (!fs.existsSync(path.join(project, ".claude"))) dirs.add(".claude");
-  for (const f of created.concat(settingsInfo.createdByCrew ? [norm(SETTINGS_FILE)] : [])) {
+  for (const f of created.concat(settingsInfo.createdByCrew ? [norm(SETTINGS_FILE)] : [], codexHooks && codexHooks.createdByCrew ? [norm(CODEX_HOOKS_FILE)] : [])) {
     for (let d = path.posix.dirname(f); d && d !== "."; d = path.posix.dirname(d)) {
       if (!fs.existsSync(path.join(project, d))) dirs.add(d);
     }
@@ -683,6 +728,7 @@ function planManifest(actions, project, spec, prior, settingsInfo) {
     files,
     dirs: [...dirs].sort(),
     settings: settingsInfo,
+    codexHooks: codexHooks || undefined,
   };
   planFile(actions, project, MANIFEST, JSON.stringify(manifest, null, 2) + "\n", { managed: true });
 }
@@ -756,8 +802,10 @@ function personalActions(actions, project, spec) {
 }
 
 function storedSpec(spec) {
-  const out = Object.fromEntries(Object.entries(spec).filter(([k]) => !["me", "today", "backendName"].includes(k)));
+  const out = Object.fromEntries(Object.entries(spec).filter(([k]) => !["me", "today", "backendName", "tools"].includes(k)));
   out.roster = spec.roster.map((r) => (r.vars ? Object.assign({}, r, { vars: Object.fromEntries(Object.entries(r.vars).filter(([k]) => !DERIVED_VARS.includes(k))) }) : r));
+  // Always in the same place, so the same answers give the same file whichever tool setup was started from.
+  if (spec.tools) out.tools = spec.tools;
   return out;
 }
 
@@ -780,6 +828,12 @@ function buildPlan(project, spec, mode) {
   }
 
   loadAddons(project, spec);
+  const tools = toolsOf(project, spec);
+  // Kept with the setup spec, so an upgrade started from either tool sets the crew up for all of them.
+  spec.tools = tools;
+  const forClaude = tools.includes("claude");
+  const forCodex = tools.includes("codex");
+  let codexMain = "";
 
   // 1. Brain: create what's missing, never overwrite.
   const brainTpl = tpl("brain");
@@ -833,13 +887,23 @@ function buildPlan(project, spec, mode) {
       ? inlineSkills(attachSkills(addNotesLine(filled, member.name, spec.brainDir), skills.filter((s) => s.load === "on-demand")), skills.filter((s) => s.load === "preload"), spec)
       : attachSkills(addNotesLine(filled, member.name, spec.brainDir), skills);
     const content = addTeamSection(withSkills, member.name);
-    const rel = path.join(AGENTS_DIR, `${member.name}.md`);
-    const existing = read(path.join(project, rel));
-    if (existing !== null && !existing.includes(AGENT_MARK)) {
-      actions.push({ kind: "skip", path: rel, why: "an agent with this name exists and isn't managed by the crew" });
-      continue;
+    // The member's own file: where Claude Code looks for agents, or in the crew's folder when the project is
+    // not set up for Claude Code. Its Team notes are the one copy the team changes.
+    const ownRel = path.join(forClaude ? AGENTS_DIR : CREW_AGENTS_DIR, `${member.name}.md`);
+    const ownNow = read(path.join(project, ownRel));
+    if (ownNow !== null && !ownNow.includes(AGENT_MARK)) actions.push({ kind: "skip", path: ownRel, why: "an agent with this name exists and isn't managed by the crew" });
+    else planKitOwned(actions, project, ownRel, content, before, generated);
+    if (forCodex && isMain) codexMain = X.bodyOf(content);
+    // A helper for one MCP server depends on how Claude Code gives a member its own servers. Codex has no such member.
+    if (forCodex && !isMain && roleOf(member) !== "crew-mcp") {
+      // Codex has no list of skills to load with a member, so the always-loaded ones are written into its file.
+      const text = addTeamSection(inlineSkills(attachSkills(addNotesLine(filled, member.name, spec.brainDir), skills.filter((s) => s.load === "on-demand")), skills.filter((s) => s.load === "preload"), spec), member.name);
+      const notes = ownNow !== null && ownNow.includes(AGENT_MARK) ? teamSectionOf(ownNow) : null;
+      const rel = path.join(".codex", "agents", `${member.name}.toml`);
+      const existing = read(path.join(project, rel));
+      if (existing !== null && !existing.includes(AGENT_MARK)) actions.push({ kind: "skip", path: rel, why: "an agent with this name exists and isn't managed by the crew" });
+      else planFile(actions, project, rel, X.agent(withTeamSection(text, notes), ownRel.split(path.sep).join("/")), { managed: true });
     }
-    planKitOwned(actions, project, rel, content, before, generated);
   }
 
   // 3a. A crew member that is no longer on the crew (switched off in settings, or its MCP server is) is removed,
@@ -859,20 +923,49 @@ function buildPlan(project, spec, mode) {
     actions.push({ kind: "update", path: path.join(AGENTS_DIR, f), why: why + (keep ? "; its Team notes are saved in .claude/crew/backups/" : ""), write: () => { if (keep) backup(project, path.join(AGENTS_DIR, f), text); fs.unlinkSync(file); } });
   }
 
+  // The crew's own copies, in a project that is not set up for Claude Code.
+  let ownCopies = [];
+  try { ownCopies = forClaude ? [] : fs.readdirSync(path.join(project, CREW_AGENTS_DIR)); } catch (e) { ownCopies = []; }
+  for (const f of ownCopies.filter((x) => x.endsWith(".md") && !memberNames.has(x.replace(/\.md$/, "")))) {
+    const rel = path.join(CREW_AGENTS_DIR, f);
+    const text = read(path.join(project, rel)) || "";
+    const inner = (teamSectionOf(text) || "").trim();
+    actions.push({ kind: "update", path: rel, why: "removed: no longer on the crew", write: () => { if (inner && inner !== "None yet.") backup(project, rel, text); fs.rmSync(path.join(project, rel), { force: true }); } });
+  }
+  let codexAgents = [];
+  try { codexAgents = forCodex ? fs.readdirSync(path.join(project, ".codex", "agents")) : []; } catch (e) { codexAgents = []; }
+  for (const f of codexAgents.filter((x) => /^crew-.*\.toml$/.test(x))) {
+    const rel = path.join(".codex", "agents", f);
+    if (memberNames.has(f.replace(/\.toml$/, "")) || !(read(path.join(project, rel)) || "").includes(AGENT_MARK)) continue;
+    actions.push({ kind: "update", path: rel, why: "removed: no longer on the crew", write: () => fs.rmSync(path.join(project, rel), { force: true }) });
+  }
+
   // 3b. The skills those crew members use, copied into the project (scenarios stay in the kit).
   for (const name of usedSkills) {
     for (const file of listFiles(skillPath(name)).filter((f) => f !== "evals.md")) {
       const raw = fs.readFileSync(path.join(skillPath(name), file), "utf8");
       const content = file.endsWith(".md") ? fill(raw, spec) : raw;
-      planKitOwned(actions, project, path.join(".claude", "skills", name, file), content, before, generated, { notOurs: "a skill with this name exists and isn't managed by the crew", isOurs: (text) => text === content });
+      const mine = { notOurs: "a skill with this name exists and isn't managed by the crew" };
+      if (forClaude) planKitOwned(actions, project, path.join(".claude", "skills", name, file), content, before, generated, Object.assign({ isOurs: (text) => text === content }, mine));
+      if (forCodex) {
+        const forIt = file === "SKILL.md" ? X.skill(content) : content;
+        planKitOwned(actions, project, path.join(".agents", "skills", name, file), forIt, before, generated, Object.assign({ isOurs: (text) => text === forIt }, mine));
+      }
     }
   }
 
   // 3c. The commands this kind of crew has. Their shortcuts go into the project, so a folder only shows the
   // commands of its own crew. The commands every crew shares (setup, list, help ...) are linked once by install.sh.
   const shortcutsDir = path.join(CREW.dir, "shortcuts");
-  for (const rel of fs.existsSync(shortcutsDir) ? listFiles(shortcutsDir) : []) {
+  for (const rel of fs.existsSync(shortcutsDir) && forClaude ? listFiles(shortcutsDir) : []) {
     planFile(actions, project, path.join(".claude", "skills", rel), fs.readFileSync(path.join(shortcutsDir, rel), "utf8"), { managed: true });
+  }
+  // For Codex each command is a skill the person calls by name, written from the same entry.
+  for (const dir of fs.existsSync(shortcutsDir) && forCodex ? fs.readdirSync(shortcutsDir).filter((d) => d.startsWith("crew-")).sort() : []) {
+    const entry = read(path.join(shortcutsDir, dir, "SKILL.md"));
+    if (entry === null) continue;
+    planFile(actions, project, path.join(".agents", "skills", dir, "SKILL.md"), X.shortcut(entry, `crews/${CREW.id}/commands/${dir.replace(/^crew-/, "")}.md`), { managed: true });
+    planFile(actions, project, path.join(".agents", "skills", dir, "agents", "openai.yaml"), X.SHORTCUT_POLICY, { managed: true });
   }
 
   // 4. Crew runtime: hooks, lib, tools (copied so the project works without the kit), config, guard.
@@ -892,8 +985,9 @@ function buildPlan(project, spec, mode) {
     }
     if (a.on) continue;
     for (const name of Object.keys(a.skills || {})) {
-      const skillDir = path.join(".claude", "skills", name);
-      if (fs.existsSync(path.join(project, skillDir, "SKILL.md"))) actions.push({ kind: "update", path: skillDir, why: `removed: ${a.name || a.id} is off`, write: () => fs.rmSync(path.join(project, skillDir), { recursive: true, force: true }) });
+      for (const skillDir of [path.join(".claude", "skills", name), path.join(".agents", "skills", name)]) {
+        if (fs.existsSync(path.join(project, skillDir, "SKILL.md"))) actions.push({ kind: "update", path: skillDir, why: `removed: ${a.name || a.id} is off`, write: () => fs.rmSync(path.join(project, skillDir), { recursive: true, force: true }) });
+      }
     }
   }
   planFile(actions, project, path.join(".claude", "crew", "VERSION"), VERSION + "\n", { managed: true });
@@ -913,6 +1007,8 @@ function buildPlan(project, spec, mode) {
     // The kind of crew, and the commands that kind has on top of the ones every crew shares.
     crewType: CREW.id,
     crewCommands: CREW.commands,
+    // The tools this crew is set up for: Claude Code, Codex, or both.
+    tools,
     // The add-ons that are on, and the tools among them that change something outside the folder: the guard
     // asks the person before those, and lets only the main session use them.
     addons: addonsOn().map((a) => a.id),
@@ -947,11 +1043,27 @@ function buildPlan(project, spec, mode) {
   // 5. Wiring. The crew's rules are their own file. CLAUDE.md and .gitignore are never edited;
   // settings.json is the one file of the team's own that changes, and the manifest records how.
   const prior = readManifest(project);
-  const settingsInfo = planSettings(actions, project, spec, prior);
-  planRules(actions, project, spec);
-  planCompany(actions, project, spec);
+  // Claude Code: its settings file gets the hooks, and the rules are a file it loads by itself.
+  const settingsInfo = forClaude ? planSettings(actions, project, spec, prior) : prior.settings || {};
+  if (forClaude) planRules(actions, project, spec);
+  planCompany(actions, project, spec, forClaude);
+  // Codex: its hooks file gets the hooks. It has no rules file of its own and no way to start a session as a
+  // named agent, so the crew's rules and the main session's playbook are one file the session-start hook prints.
+  let codexHooks = prior.codexHooks || null;
+  if (forCodex) {
+    codexHooks = planCodexHooks(actions, project, prior);
+    const company = companyLayer();
+    const companyRules = company ? read(path.join(COMPANY, "rules.md")) : null;
+    const session = [
+      fill(fs.readFileSync(tpl("rules-crew.md"), "utf8"), spec).replace(/^<!--[\s\S]*?-->\n/, "").split("Agents are in `.claude/agents/crew/`").join("In Codex the members are in `.codex/agents/`").trim(),
+      companyRules ? fill(companyRules, Object.assign({}, spec, { companyName: company.name })).trim() : "",
+      codexMain ? "# Your part in this crew\n\nYou are the main session. What follows is your playbook.\n\n" + codexMain.replace(/<!-- crew:agent[^>]*-->\n?/, "").trim() : "",
+      X.NOTES,
+    ].filter(Boolean).join("\n\n");
+    planFile(actions, project, CODEX_SESSION_FILE, session + "\n", { managed: true });
+  }
   planFile(actions, project, path.join(".claude", "crew", ".gitignore"), CREW_IGNORE, { managed: true });
-  planManifest(actions, project, spec, prior, settingsInfo);
+  planManifest(actions, project, spec, prior, settingsInfo, codexHooks);
   return actions;
 }
 
@@ -975,7 +1087,12 @@ function planSummary(actions, project, spec) {
   if (!changes) return [];
   const settings = actions.find((a) => a.path === SETTINGS_FILE && a.kind !== "skip");
   const lines = [];
-  lines.push(`Writes ${n("create")} new file${n("create") === 1 ? "" : "s"}${n("update") ? ` and refreshes ${n("update")}` : ""}, only in crew-named places: ${spec.brainDir}/, .claude/crew/, .claude/agents/crew/, .claude/skills/crew-* and .claude/rules/.`);
+  const tools = toolsOf(project, spec);
+  const places = [`${spec.brainDir}/`, ".claude/crew/"].concat(tools.includes("claude") ? [".claude/agents/crew/", ".claude/skills/crew-*", ".claude/rules/"] : [], tools.includes("codex") ? [".codex/agents/crew-*", ".agents/skills/crew-*"] : []);
+  lines.push(`Writes ${n("create")} new file${n("create") === 1 ? "" : "s"}${n("update") ? ` and refreshes ${n("update")}` : ""}, only in crew-named places: ${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}.`);
+  const hooksFile = actions.find((a) => a.path === CODEX_HOOKS_FILE && a.kind !== "skip");
+  if (hooksFile) lines.push(hooksFile.kind === "create" ? "Creates .codex/hooks.json for the crew's hooks in Codex." : "Changes .codex/hooks.json: it gets the crew's hooks. A copy of the file as it was is kept.");
+  if (tools.includes("codex")) lines.push("In Codex, trust this folder and approve the crew's hooks (type /hooks). Until you do, the guard does not run there. Where the guard would ask you in Claude Code, in Codex it blocks.");
   if (settings) lines.push(settings.kind === "create"
     ? "Creates .claude/settings.json for the crew's hooks (you have none yet)."
     : "Changes one file of yours: .claude/settings.json gets the crew's hooks. A copy of the file as it was is kept.");
@@ -992,7 +1109,7 @@ function planSummary(actions, project, spec) {
     if (a.on && a.plan) lines.push(fill(String(a.plan), vars));
     else if (!a.on && a.available === "command" && a.missing) lines.push(fill(String(a.missing), vars));
   }
-  lines.push("/crew-uninstall takes all of it out again and keeps the brain.");
+  lines.push(`${tools.includes("claude") ? "/crew-uninstall" : "$crew-uninstall"} takes all of it out again and keeps the brain.`);
   return lines;
 }
 
@@ -1012,10 +1129,15 @@ function main() {
     if (summary.length) console.log(`\nShow the person these lines as they are:\n${summary.map((l) => `- ${l}`).join("\n")}\n\nMake them the end of your message, with no question dialog (it would cover them), and finish with:\nReply **apply** to set this up, or tell me what to change.`);
     return;
   }
+  X.checkWritable(project, actions.filter((a) => a.write).map((a) => a.path));
   for (const a of actions) if (a.write) a.write();
   const counts = printPlan(actions);
   const changed = (counts.create || 0) + (counts.update || 0) + (counts.merge || 0);
-  console.log(changed ? "Done. Start a new session so the crew loads: quit Claude Code and open it again in this folder. /clear is not enough: it loads the guard and the rules, but the crew's main agent loads only when Claude Code starts." : "Nothing to change.");
+  const tools = toolsOf(project, spec);
+  const done = [];
+  if (tools.includes("claude")) done.push("Start a new session so the crew loads: quit Claude Code and open it again in this folder. /clear is not enough: it loads the guard and the rules, but the crew's main agent loads only when Claude Code starts.");
+  if (tools.includes("codex")) done.push(`${tools.includes("claude") ? "For Codex: quit it" : "Quit Codex"} and open it again in this folder. Trust the folder when it asks, then type /hooks and approve the crew's three hooks. Until then the guard does not run in Codex.`);
+  console.log(changed ? `Done. ${done.join("\n")}` : "Nothing to change.");
 }
 
 if (require.main === module) {

@@ -19,6 +19,7 @@ case "${1:-}" in
       if [ -L "$link" ] && [ "$(readlink "$link")" = "$s" ]; then rm "$link"; fi
     done
     if [ -L "$TARGET" ] && [ "$(readlink "$TARGET")" = "$SKILL_SRC" ]; then
+      command -v node >/dev/null && node "$SKILL_SRC/scripts/tools/codex-user.js" uninstall
       rm "$TARGET"
       echo "Removed $TARGET. Projects keep their own copy of the hooks in .claude/crew/."
     else
@@ -63,4 +64,6 @@ for link in "$SKILLS_DIR"/crew-*; do
 done
 chmod +x "$SKILL_SRC"/scripts/hooks/*.js "$SKILL_SRC"/scripts/tools/*.js "$SKILL_SRC"/scripts/setup/*.js 2>/dev/null || true
 echo "Project Crew $VERSION installed: $TARGET -> $SKILL_SRC"
+# The same commands for Codex, when Codex is on this computer.
+node "$SKILL_SRC/scripts/tools/codex-user.js" install
 echo "Next: open a Claude session in a project and run /crew-setup. It adds the commands for that project's crew."

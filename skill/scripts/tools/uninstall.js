@@ -18,6 +18,10 @@ const RULES_FILE = ".claude/rules/crew.md";
 const COMPANY_RULES_FILE = ".claude/rules/crew-company.md";
 const COMPANY_RULES_MARK = "<!-- crew:company-rules";
 const SETTINGS_FILE = ".claude/settings.json";
+// A crew that is also set up for Codex has files where Codex looks for them.
+const CODEX_HOOKS_FILE = ".codex/hooks.json";
+const CODEX_AGENTS_DIR = ".codex/agents";
+const CODEX_SKILLS_DIR = ".agents/skills";
 
 function read(file) { try { return fs.readFileSync(file, "utf8"); } catch (e) { return null; } }
 function listFiles(dir, base = dir) {
@@ -35,7 +39,8 @@ function listFiles(dir, base = dir) {
 // Only these places can hold crew files outside the crew's own folders. Anything else in a manifest is ignored,
 // so a damaged or edited manifest can never make this script delete the team's own files.
 function isCrewPlace(rel) {
-  return rel === RULES_FILE || rel === COMPANY_RULES_FILE || rel.startsWith(AGENTS_DIR + "/") || /^\.claude\/skills\/crew-[^/]+\//.test(rel);
+  return rel === RULES_FILE || rel === COMPANY_RULES_FILE || rel.startsWith(AGENTS_DIR + "/") || /^\.claude\/skills\/crew-[^/]+\//.test(rel)
+    || /^\.codex\/agents\/crew-[^/]+\.toml$/.test(rel) || /^\.agents\/skills\/crew-[^/]+\//.test(rel);
 }
 
 // A project whose manifest is missing: find the crew's files by where they are and how they are marked.
@@ -49,11 +54,18 @@ function discover(project, cfg) {
   let skills = [];
   try { skills = fs.readdirSync(path.join(project, ".claude", "skills")).filter((d) => d.startsWith("crew-")); } catch (e) { skills = []; }
   for (const d of skills) for (const f of listFiles(path.join(project, ".claude", "skills", d))) files.push(`.claude/skills/${d}/${f}`);
+  for (const f of listFiles(path.join(project, CODEX_AGENTS_DIR)).filter((x) => /^crew-[^/]+\.toml$/.test(x))) {
+    if ((read(path.join(project, CODEX_AGENTS_DIR, f)) || "").includes(AGENT_MARK)) files.push(`${CODEX_AGENTS_DIR}/${f}`);
+  }
+  let codexSkills = [];
+  try { codexSkills = fs.readdirSync(path.join(project, CODEX_SKILLS_DIR)).filter((d) => d.startsWith("crew-")); } catch (e) { codexSkills = []; }
+  for (const d of codexSkills) for (const f of listFiles(path.join(project, CODEX_SKILLS_DIR, d))) files.push(`${CODEX_SKILLS_DIR}/${d}/${f}`);
   return {
     brain: { dir: cfg.brainDir || null, createdByCrew: false },
     files,
     dirs: [],
     settings: { file: SETTINGS_FILE, createdByCrew: false, agentSetByCrew: cfg.mainAgent || null, original: null },
+    codexHooks: { file: CODEX_HOOKS_FILE, createdByCrew: false, original: null },
     discovered: true,
   };
 }
@@ -140,6 +152,9 @@ function buildPlan(project) {
   // 2. The one file of the team's own that setup edited.
   const settings = settingsStep(project, manifest.settings);
   if (settings) steps.push(settings);
+  // The same for Codex's hooks file, when the crew is set up for Codex.
+  const codexHooks = settingsStep(project, manifest.codexHooks || { file: CODEX_HOOKS_FILE, createdByCrew: false, original: null });
+  if (codexHooks) steps.push(codexHooks);
 
   // 3. The crew's own folder.
   const inside = listFiles(crewDir).length;
@@ -152,12 +167,12 @@ function buildPlan(project) {
   }
 
   // Folders that are empty once the files are gone: the ones setup created, and the crew-named ones.
-  const dirs = new Set((manifest.dirs || []).filter((d) => d === ".claude" || d.startsWith(".claude/")));
+  const dirs = new Set((manifest.dirs || []).filter((d) => [".claude", ".codex", ".agents"].some((top) => d === top || d.startsWith(top + "/"))));
   dirs.add(AGENTS_DIR);
   // With no manifest there is no record of which folders setup created, so the usual ones are tried: only an empty folder is ever removed.
-  if (manifest.discovered) for (const d of [".claude/agents", ".claude/skills", ".claude/rules", ".claude"]) dirs.add(d);
+  if (manifest.discovered) for (const d of [".claude/agents", ".claude/skills", ".claude/rules", ".claude", CODEX_AGENTS_DIR, ".codex", CODEX_SKILLS_DIR, ".agents"]) dirs.add(d);
   for (const rel of listed) {
-    for (let d = path.posix.dirname(rel); /^\.claude\/skills\/crew-/.test(d); d = path.posix.dirname(d)) dirs.add(d);
+    for (let d = path.posix.dirname(rel); /^\.(claude|agents)\/skills\/crew-/.test(d); d = path.posix.dirname(d)) dirs.add(d);
   }
   return { steps, dirs: [...dirs].sort((x, y) => y.length - x.length), discovered: Boolean(manifest.discovered) };
 }
@@ -192,6 +207,7 @@ function main() {
   }
   const pi = rest.indexOf("--project");
   const project = path.resolve(pi >= 0 ? rest[pi + 1] : process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  const tools = (C.readJson(path.join(C.crewDir(project), "config.json"), {}) || {}).tools || ["claude"];
   const plan = buildPlan(project);
   if (!plan) { console.log("Project Crew isn't set up in this project. Nothing to remove."); return; }
   if (mode === "plan") {
@@ -199,10 +215,12 @@ function main() {
     console.log("Nothing was removed. Run this again with \"apply\" to remove it.");
     return;
   }
+  require("../lib/codex").checkWritable(project, plan.steps.filter((s) => s.run).map((s) => s.path));
   for (const s of plan.steps) if (s.run) s.run();
   removeEmptyDirs(project, plan.dirs);
   printPlan(plan);
-  console.log("Done. Project Crew is out of this project. Quit Claude Code and open it again: the session that is open still has the crew loaded.");
+  const apps = [tools.includes("claude") ? "Claude Code" : null, tools.includes("codex") ? "Codex" : null].filter(Boolean).join(" and ") || "Claude Code";
+  console.log(`Done. Project Crew is out of this project. Quit ${apps} and open it again: the session that is open still has the crew loaded.`);
   console.log("The kit is still installed for you. To remove it too, run: npx project-crew uninstall (or ./install.sh --uninstall in the kit's folder, if you installed from a clone).");
 }
 

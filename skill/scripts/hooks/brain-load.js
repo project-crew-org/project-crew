@@ -182,6 +182,12 @@ async function main() {
   const rulesOnly = process.argv.includes("--rules") || (payload && payload.source === "compact");
   const text = briefing(project, rulesOnly);
   if (text) process.stdout.write(text + "\n");
+  // Codex has no rules file it loads by itself and no way to start a session as a named agent, so the crew's
+  // rules and the main session's playbook come with the briefing. Setup wrote them into one file.
+  if (text && process.argv[process.argv.indexOf("--tool") + 1] === "codex" && process.argv.includes("--tool")) {
+    const session = readText(path.join(C.crewDir(project), "codex-session.md"));
+    if (session) process.stdout.write("\n" + session.trim() + "\n");
+  }
 }
 
 if (require.main === module) main().catch(() => {});

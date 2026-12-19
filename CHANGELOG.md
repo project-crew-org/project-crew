@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Codex. A crew can now be set up for Codex, or for Claude Code and Codex in the same project, with one brain, one guard and one audit log. In Codex, type `$crew-setup`; in Claude Code, `/crew-setup --codex` adds Codex to a project. The members become Codex agents, the skills and commands become Codex skills (`$crew-build` and the rest), and the session starts with the crew's brief, rules and playbook.
+- The guard runs in Codex: secrets, protected branches, destructive commands, the crew's own settings and each member's write limits. Codex cannot stop to ask a person, so what the guard asks about in Claude Code it blocks in Codex, and says why.
+- In Codex you trust the folder and approve the crew's hooks with `/hooks` before the guard runs. Setup says so in its plan and again when it is done.
+- `npx project-crew` adds the crew's shared commands to Codex when Codex is on the computer.
+- `/crew-uninstall` takes the crew out of both tools and puts `.codex/hooks.json` back as it was.
+- Not in Codex yet: helper members for MCP servers, the voice check, the write-back reminder and the note on text from outside.
+
 ## 0.2.1
 
 - You talk to the main session and it gets the crew working. In a code project it now runs the build, review, spec and other flows itself when you ask in plain words, so you don't have to type a command. The approval steps stay.

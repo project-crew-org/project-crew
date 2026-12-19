@@ -4,7 +4,8 @@
 //   npx project-crew check        show what is installed
 //   npx project-crew uninstall    remove the kit from this computer
 // It copies the kit to ~/.project-crew (set PROJECT_CREW_HOME to change that) and links it into
-// Claude Code's skills folder, the same links ./install.sh makes for a clone.
+// Claude Code's skills folder, the same links ./install.sh makes for a clone. When Codex is on the computer, the
+// crew's commands are added for it too.
 "use strict";
 
 const fs = require("fs");
@@ -74,7 +75,11 @@ function install() {
   }
 
   console.log(`Project Crew ${versionOf(HOME)} installed in ${HOME}.`);
+  // 4. The same commands for Codex, when Codex is on this computer.
+  const codex = require(path.join(skill, "scripts", "tools", "codex-user.js")).install();
+  for (const d of codex.skipped) console.log(`Skipped ${d}: it exists and wasn't written by this kit.`);
   console.log("Next: open Claude Code in a project or a folder and run /crew-setup.");
+  if (codex.written) console.log("Codex is on this computer too: there the command is $crew-setup.");
 }
 
 function uninstall() {
@@ -87,6 +92,7 @@ function uninstall() {
     const to = linkOf(link);
     if (to !== null && (to === skill || to.startsWith(skill + path.sep))) { fs.unlinkSync(link); removed++; }
   }
+  if (removed && fs.existsSync(path.join(skill, "scripts", "tools", "codex-user.js"))) require(path.join(skill, "scripts", "tools", "codex-user.js")).uninstall();
   if (exists(MARK)) fs.rmSync(HOME, { recursive: true, force: true });
   console.log(removed ? `Removed Project Crew from this computer (${removed} links and ${HOME}). Projects keep their own copy of the crew in .claude/crew/.` : "Nothing to remove: Project Crew isn't installed from this package here.");
 }

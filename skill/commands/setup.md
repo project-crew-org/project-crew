@@ -3,14 +3,14 @@
 Give this folder a brain, a crew and a guard. Or, if the crew already exists, add this person to it (join).
 Nothing is written until the person approves the write plan. All file writing is done by `KIT/scripts/setup/crew-setup.js`, never by hand, so the result is the same every time and a re-run is safe.
 
-Input: `$ARGUMENTS` after the word `setup`. Accepts `--upgrade` (refresh the crew's scripts and agents after a kit update) and `--ask` (choose everything up front instead of taking the defaults).
+Input: `$ARGUMENTS` after the word `setup`. Accepts `--upgrade` (refresh the crew's scripts and agents after a kit update), `--ask` (choose everything up front instead of taking the defaults) and `--codex` (set the crew up for Codex as well as Claude Code).
 
 This file holds the steps every kind of crew shares. What is particular to one kind is in `KIT/crews/<kind>/setup.md`.
 
 ## 1. Join or set up?
 
 Check if `.claude/crew/config.json` exists.
-- **It exists:** this is a teammate joining (or an upgrade). Go to **Join** at the end.
+- **It exists:** this is a teammate joining (or an upgrade). Go to **Join** at the end. With `--codex` it is an upgrade that adds Codex: go to **Upgrade** and add `"tools": ["claude", "codex"]` to the spec.
 - **It doesn't:** continue with step 2.
 
 ## 2. What kind of crew (read only)
@@ -28,6 +28,7 @@ Setup asks nothing but the final "Apply?", which the person answers with one wor
 |---|---|---|
 | Kind of crew | From step 2 | Run `/crew-uninstall`, then `/crew-setup` again |
 | Main session | crew-main | `.claude/settings.json` (remove `"agent"`) |
+| Tools | The tool setup runs in. With `--codex`, or when the person asks to use the crew from Codex too: both, with one brain and one guard | `/crew-setup --codex` adds Codex. A later setup never drops a tool |
 | Cost and speed | The `balanced` profile: each member runs on the model its job needs. The kit sets it, so the person does not have to think about it | `.claude/crew/settings.json` (`models.profile`: `economy`, `balanced` or `quality`), then `/crew-setup --upgrade` |
 | MCP servers | Only the project's own servers: the ones in its `.mcp.json` (`mcpServers` from detection). For each: more than 10 tools: `member` (a `crew-mcp-<name>` helper on Haiku); 10 or fewer: `main`; writes off. Count a server's tools from your own `mcp__<server>__...` tools; a server you can't count is `member`. Servers that come from the person's own account or their own Claude settings are personal: leave them out of the spec and don't mention them in the plan. They stay available in the main session, and nothing about them is written into the project | `.claude/crew/settings.json` (`mcp.servers`), then `/crew-setup --upgrade` |
 | Person | `git config user.name` and `git config user.email` (the person's id is their first name in lower case, for example `priya`; their own folder in the brain is named after it. Use the start of the email only when git has no name. The script shortens whatever it is given to its first word). Ask in one plain message only if git has neither | `.claude/crew/state/me.json` |
@@ -46,6 +47,7 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 | `mcp` | `{ "<server>": "member" \| "main" \| "off" }` from step 3, for the project's own servers only. The script ignores any server that is not in `.mcp.json` or in `mcpChosen` |
 | `mcpChosen` | Only with `--ask`: the names of servers the person chose to add that are not in `.mcp.json` (optional) |
 | `mainAgent` | `false` only if the person chose plain sessions with `--ask` |
+| `tools` | Leave it out for Claude Code only. `["claude", "codex"]` with `--codex`, or when the person asked for Codex as well. The script keeps every tool the project is already set up for |
 | `profile` | Only if the person asked for it: `economy` or `quality`. Leave it out for `balanced`, or for the company's default when the kit has one |
 
 ## 5. Show the plan and get one approval
@@ -54,6 +56,7 @@ Write a JSON file to a temporary path, such as `/tmp/crew-spec-<project>.json` (
 2. The script's output ends with "Show the person these lines as they are". Show exactly those lines, all of them, in that order. They are what the person is agreeing to, so don't shorten, merge or reword them. Then add **what you couldn't find**, one line each, at most three, and what happens without it. Show the plan in at most 15 lines, as plain lines and never as a table. For reference, the script's lines cover:
    - **What is written:** one line with the number of files and where they go: `<brainDir>/`, `.claude/crew/`, `.claude/agents/crew/`, `.claude/skills/crew-*` and `.claude/rules/`.
    - **What changes of theirs:** one line. Only `.claude/settings.json`, which gets the crew's hooks and the line that starts sessions as `crew-main` (or say it is created, when they have none). `CLAUDE.md`, `.gitignore` and their own agents, skills and rules are not touched.
+   - **Codex**, when the crew is set up for it: its places (`.codex/agents/crew-*`, `.agents/skills/crew-*`), what happens to `.codex/hooks.json`, and that the folder must be trusted and the hooks approved there.
    - **The crew:** the members' names on one line.
    - The kind's own lines (the `plan` list in its `crew.json`): what this crew keeps and what it will and won't do.
    - One line: "`/crew-uninstall` takes all of it out again and keeps the brain."
@@ -78,6 +81,7 @@ Write this summary the way the brain's `voice.md` says: answer first, plain sent
 
 - What the crew is (names), where the brain is, and that the guard is on (paste the self-test's last line).
 - "Quit Claude Code and open it again in this folder." Say that `/clear` is not enough: it loads the guard and the rules, but the session becomes `crew-main` only when Claude Code starts.
+- If the crew is set up for Codex: the script's closing line about Codex, as it is (trust the folder, then `/hooks`). See **Codex** below.
 - The next steps the kind's `setup.md` names.
 - The personal layer (`<brainDir>/personal/<id>/`) and the audit log are gitignored, by ignore files inside the crew's own folders. The rest (brain, agents, guard, hooks) is meant to be committed and shared.
 - If they change their mind: `/crew-uninstall` removes exactly what setup added and keeps the brain.
@@ -99,3 +103,14 @@ An upgrade asks nothing but the final "Apply?", like setup:
 - **MCP servers the team hasn't decided on yet** (in the project's `.mcp.json`, but not in `mcp.servers` in `settings.json`): choose the default from step 3 and add it to the spec's `mcp`. Servers already in `settings.json` are never changed; the team's values win.
 - In the summary, list what's new: the members added, the MCP choices, and the file to change each. Then end your turn with: "Reply **apply** to upgrade, or tell me what to change." No question dialog, for the same reason as in setup: it would cover the plan.
 - After applying, say what takes effect when: the guard, the hooks and the tools are read on every use, so the new ones work at once. Quitting Claude Code and opening it again is needed only when the main agent changed; `/clear` reloads the rules files but not the main agent.
+
+## Codex
+
+A crew can be set up for Claude Code, for Codex, or for both in one project. The brain, the guard's rules, the audit log and the team's settings are one copy. Each tool gets the members, skills, commands and hooks where it looks for them. The script does all of it from the spec's `tools`; never write Codex's files by hand.
+
+- **In Codex** the members are `.codex/agents/crew-*.toml`, the skills and commands are `.agents/skills/crew-*` (a command is called as `$crew-build`), and the hooks are in `.codex/hooks.json`. The crew's rules and the main session's playbook are given to the session when it starts.
+- **The person has two things to do in Codex:** trust the folder, and approve the crew's hooks with `/hooks`. Until then the guard does not run there. Always say this.
+- **The guard blocks where it would ask.** Codex cannot stop a tool call to ask the person. Say what was blocked; the person does that step themselves.
+- **Codex's sandbox does not let a command write into `.codex/`.** The script checks first, writes nothing if it may not, and says so. Run it again with the person's approval to run outside the sandbox.
+- **Team notes** are changed in the member's own file: `.claude/agents/crew/<name>.md`, or `.claude/crew/agents/<name>.md` in a project set up for Codex only. The next setup or upgrade copies them into the Codex agent.
+- **Not in Codex yet:** helper members for MCP servers, the voice check, the write-back reminder and the note on text from outside. A member's model becomes how much thinking it gets (low, medium or high).
