@@ -32,7 +32,7 @@ function gap(events, brain) {
   const changes = [];
   events.forEach((e, i) => {
     if (e.event !== "change" || !e.target) return;
-    const t = String(e.target);
+    const t = String(e.target).replace(/ \(\+\d+ more\)$/, "");
     const isRecord = t.startsWith(brain + "/") && (/CHANGELOG\.md$/.test(t) || /daily\.md$/.test(t));
     if (isRecord) lastRecord = i;
     else if (!t.startsWith(brain + "/") && !t.startsWith(".claude/")) changes.push({ i, t });

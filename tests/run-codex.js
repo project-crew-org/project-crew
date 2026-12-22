@@ -59,8 +59,10 @@ function guard(root, payload, tool = "codex") {
   const r = spawnSync("node", [path.join(root, ".claude/crew/hooks/guard.js")].concat(tool ? ["--tool", tool] : []), { encoding: "utf8", env, input: JSON.stringify(Object.assign({ cwd: root }, payload)) });
   let decision = "allow";
   let reason = "";
-  try { const o = JSON.parse(r.stdout).hookSpecificOutput; decision = o.permissionDecision; reason = o.permissionDecisionReason; } catch (e) { /* no output: allowed */ }
-  return { decision, reason };
+  let runs = null;
+  try { const o = JSON.parse(r.stdout).hookSpecificOutput; decision = o.permissionDecision; reason = o.permissionDecisionReason; runs = o.updatedInput ? o.updatedInput.command : null; } catch (e) { /* no output: allowed */ }
+  // `runs`: the command the guard handed to Codex in place of the one it was shown, when it wants the person's yes.
+  return { decision, reason, runs };
 }
 const patch = (lines) => ({ tool_name: "apply_patch", tool_input: { command: ["*** Begin Patch"].concat(lines, ["*** End Patch"]).join("\n") } });
 
@@ -74,12 +76,12 @@ const codexSpec = specFor("codex", { tools: ["codex"] });
 
 let r = setup(shop, codexSpec, "plan");
 const shown = (r.out.split("Show the person these lines as they are:\n")[1] || "").split("\n\n")[0];
-check("the plan names the places it writes for Codex, and writes nothing", /only in crew-named places: crew-knowledge\/, \.claude\/crew\/, \.codex\/agents\/crew-\* and \.agents\/skills\/crew-\*\./.test(shown) && !/\.claude\/agents/.test(shown) && same(snapshot(shop), before), shown);
-check("the plan says the folder must be trusted and the hooks approved, and that the guard blocks where it would ask", /Creates \.codex\/hooks\.json/.test(shown) && /trust this folder and approve the crew's hooks \(type \/hooks\)\. Until you do, the guard does not run there\. Where the guard would ask you in Claude Code, in Codex it blocks\./.test(shown), shown);
+check("the plan names the places it writes for Codex, and writes nothing", /only in crew-named places: crew-knowledge\/, \.claude\/crew\/, \.codex\/agents\/crew-\*, \.codex\/rules\/crew\.rules and \.agents\/skills\/crew-\*\./.test(shown) && !/\.claude\/agents/.test(shown) && same(snapshot(shop), before), shown);
+check("the plan says the folder must be trusted and the hooks approved, and that Codex itself asks for the guard", /Creates \.codex\/hooks\.json/.test(shown) && /trust this folder and approve the crew's hooks \(type \/hooks\)\. Until you do, the guard does not run there\. When the guard wants your yes, Codex asks you with its own approval prompt\./.test(shown), shown);
 check("the plan names the uninstall command the way Codex calls it", /^- \$crew-uninstall takes all of it out again/m.test(shown), shown);
 
 r = setup(shop, codexSpec);
-check("setup for Codex ends by saying what to do in Codex, not in Claude Code", r.code === 0 && /Done\. Quit Codex and open it again in this folder\. Trust the folder when it asks, then type \/hooks and approve the crew's three hooks\./.test(r.out) && !/Claude Code/.test(r.out.split("Done.")[1] || ""), r.out.slice(-500));
+check("setup for Codex ends by saying what to do in Codex, not in Claude Code", r.code === 0 && /Done\. Quit Codex and open it again in this folder\. Trust the folder when it asks, then type \/hooks and approve the crew's hooks\./.test(r.out) && !/Claude Code/.test(r.out.split("Done.")[1] || ""), r.out.slice(-500));
 check("every member except the main session is a Codex agent", same(list(shop, ".codex/agents"), members.map((n) => `${n}.toml`).sort()), list(shop, ".codex/agents").join(", "));
 check("nothing is written where only Claude Code looks", !has(shop, ".claude/agents") && !has(shop, ".claude/skills") && !has(shop, ".claude/rules") && !has(shop, ".claude/settings.json"), list(shop, ".claude").join(", "));
 
@@ -98,7 +100,7 @@ const oneSkill = read(shop, `.agents/skills/${expertise[0]}/SKILL.md`) || "";
 check("the members' skills are Codex skills with only a name and a description in the header", expertise.length > 0 && expertise.every((s) => !has(shop, `.agents/skills/${s}/agents/openai.yaml`)) && /^---\nname: crew-[\w-]+\ndescription: ".+"\n---\n/.test(oneSkill), expertise.join(", ") + "\n" + oneSkill.slice(0, 200));
 
 const hooks = JSON.parse(read(shop, ".codex/hooks.json") || "{}").hooks || {};
-check("Codex's hooks file gets three events: the briefing, the guard and the audit", same(Object.keys(hooks).sort(), ["PostToolUse", "PreToolUse", "SessionStart"]) && /guard\.js" --tool codex$/.test(hooks.PreToolUse[0].hooks[0].command) && /brain-load\.js" --tool codex$/.test(hooks.SessionStart[0].hooks[0].command), JSON.stringify(hooks).slice(0, 400));
+check("Codex's hooks file gets the briefing, the guard, the note that the person was asked, and the audit", same(Object.keys(hooks).sort(), ["PermissionRequest", "PostToolUse", "PreToolUse", "SessionStart", "Stop"]) && /writeback\.js"$/.test(hooks.Stop[0].hooks[0].command) && /guard\.js" --tool codex$/.test(hooks.PermissionRequest[0].hooks[0].command) && /guard\.js" --tool codex$/.test(hooks.PreToolUse[0].hooks[0].command) && /brain-load\.js" --tool codex$/.test(hooks.SessionStart[0].hooks[0].command), JSON.stringify(hooks).slice(0, 400));
 fs.mkdirSync(path.join(shop, "docs", "deep"), { recursive: true });
 const start = spawnSync("sh", ["-c", hooks.SessionStart[0].hooks[0].command], { encoding: "utf8", env, cwd: path.join(shop, "docs", "deep"), input: JSON.stringify({ cwd: path.join(shop, "docs", "deep"), source: "startup" }) });
 check("a session started in a subfolder still gets the briefing, the crew's rules and the main session's playbook", start.status === 0 && /^# Project Crew/m.test(start.stdout) && /# Your part in this crew/.test(start.stdout) && /In Codex the members are in `\.codex\/agents\/`/.test(start.stdout) && /In Codex they mean:/.test(start.stdout) && !/\{\{\w+\}\}/.test(start.stdout), (start.stdout + start.stderr).slice(0, 600));
@@ -114,7 +116,7 @@ check("a second setup changes nothing", r.code === 0 && /Nothing to change\./.te
 
 // ---------- 2. The guard, called by Codex ----------
 let g = guard(shop, { tool_name: "Bash", tool_input: { command: "cat .env" } });
-check("guard in Codex: reading a secret is blocked", g.decision === "deny" && /secret/.test(g.reason), g.reason);
+check("guard in Codex: in a crew that is not for code, a secret stays shut", g.decision === "deny" && /secret/.test(g.reason), g.reason);
 g = guard(shop, Object.assign({ agent_type: "crew-writer", agent_id: "a1" }, patch(["*** Add File: prices-new.csv", "+item,price"])));
 check("guard in Codex: a member's patch outside its area is blocked", g.decision === "deny" && /crew-writer agent can only write to crew-knowledge/.test(g.reason), g.reason);
 g = guard(shop, Object.assign({ agent_type: "crew-writer", agent_id: "a1" }, patch(["*** Add File: crew-knowledge/scratch/draft.md", "+Dear Priya"])));
@@ -125,16 +127,98 @@ g = guard(shop, patch(["*** Add File: notes.txt", "+hello"]));
 check("guard in Codex: the main session's own patch goes through", g.decision === "allow", g.reason);
 g = guard(shop, { tool_name: "apply_patch", tool_input: { command: "not a patch" } });
 check("guard in Codex: a patch it cannot read is blocked, not waved through", g.decision === "deny", g.reason);
-g = guard(shop, patch(["*** Update File: .codex/hooks.json", "@@", "-{", "+{ "]));
-check("guard in Codex: the hooks file is a person's to change", g.decision === "deny" && /crew or Codex settings/.test(g.reason), g.reason);
-g = guard(shop, { tool_name: "Bash", tool_input: { command: "echo x >> .claude/crew/guard.json" } });
-check("guard in Codex: so is the guard's own file", g.decision === "deny", g.reason);
-const asked = patch(["*** Update File: .agents/skills/crew-" + def.commands[0] + "/SKILL.md", "@@", "-a", "+b"]);
-const inClaude = guard(shop, asked, null);
-g = guard(shop, asked);
-check("guard in Codex: where it would ask a person, it blocks and says why", inClaude.decision === "ask" && g.decision === "deny" && /Codex cannot stop to ask you here/.test(g.reason), `${inClaude.decision} / ${g.decision}: ${g.reason}`);
+g = guard(shop, { tool_name: "Bash", tool_input: { command: "ssh -i ~/.ssh/id_ed25519 deploy@example.com 'cd /srv/app && cat .env'" } });
+check("guard in Codex: ssh with a key file, running a command on another machine, is not its business", g.decision === "allow" && !g.runs, g.reason);
+g = guard(shop, { tool_name: "Bash", tool_input: { command: "curl -s https://example.com/health | python3 -m json.tool" } });
+check("guard in Codex: a health check is not its business", g.decision === "allow" && !g.runs, g.reason);
 g = guard(shop, patch(["*** Add File: .agents/skills/our-own/SKILL.md", "+ours"]));
 check("guard in Codex: the team's own skills are theirs to write", g.decision === "allow", g.reason);
+
+// ---- A question for the person: Codex shows its own approval prompt, and the command runs after a yes.
+const rulesText = read(shop, ".codex/rules/crew.rules") || "";
+check("setup writes the rules that make Codex ask, one for each kind of question", /^# Project Crew/.test(rulesText) && /pattern = \["node", "--title=crew-guard-deploy-command"\],\n    decision = "prompt",\n    justification = "Crew guard: this changes a real environment\. Say yes only if you asked for it\."/.test(rulesText) && /--title=crew-guard-ask"/.test(rulesText) && !/decision = "(allow|forbidden)"/.test(rulesText), rulesText.slice(0, 400));
+const marker = path.join(shop, "deployed.txt");
+const deploy = `npm publish --tag next && echo done > ${marker}`;
+const session = { session_id: "s1", permission_mode: "default" };
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: deploy } }, session));
+const handed = (g.runs || "").match(/^node --title=crew-guard-deploy-command \.claude\/crew\/tools\/ask\.js ([a-f0-9]+) '(.*)'$/);
+check("guard in Codex: a deploy is not blocked. It is handed to the crew's ask tool, with the command there to read", g.decision === "allow" && handed && handed[2].includes("npm publish") && /npm publish changes a real environment/.test(g.reason), JSON.stringify(g));
+const askTool = (id) => spawnSync("node", ["--title=crew-guard-deploy-command", path.join(shop, ".claude/crew/tools/ask.js"), id, "shown"], { encoding: "utf8", env: Object.assign({}, env, { SHELL: "/bin/sh", PATH: `${path.join(tmp, "bin")}:${process.env.PATH}` }), cwd: shop });
+// A stand-in for npm, so nothing is published for real.
+write(tmp, "bin/npm", "#!/bin/sh\necho \"npm $*\"\n");
+fs.chmodSync(path.join(tmp, "bin/npm"), 0o755);
+let ran = askTool(handed ? handed[1] : "none");
+check("the ask tool runs nothing when Codex did not ask the person", ran.status !== 0 && /Codex did not ask the person about this, so nothing was run/.test(ran.stderr) && !fs.existsSync(marker), ran.stdout + ran.stderr);
+// Codex is about to show its prompt: it tells the guard, which notes it and answers nothing, so the prompt is shown.
+let noted = spawnSync("node", [path.join(shop, ".claude/crew/hooks/guard.js"), "--tool", "codex"], { encoding: "utf8", env, input: JSON.stringify(Object.assign({ cwd: shop, hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: g.runs } }, session)) });
+check("when Codex is about to ask, the guard notes it and leaves the answer to the person", noted.status === 0 && noted.stdout.trim() === "", noted.stdout + noted.stderr);
+ran = askTool(handed ? handed[1] : "none");
+check("after the person's yes the command runs, as it was written", ran.status === 0 && /npm publish --tag next/.test(ran.stdout) && (read(shop, "deployed.txt") || "").trim() === "done", ran.stdout + ran.stderr);
+ran = askTool(handed ? handed[1] : "none");
+check("one yes runs the command once", ran.status !== 0 && /no question is open/.test(ran.stderr), ran.stdout + ran.stderr);
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: "npm publish" } }, session));
+check("the yes is remembered: the same kind of command is not asked again in this session for a while", g.decision === "allow" && !g.runs, JSON.stringify(g));
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: "npm publish" } }, { session_id: "s2", permission_mode: "default" }));
+check("another session is asked again", g.decision === "allow" && /crew-guard-deploy-command/.test(g.runs || ""), JSON.stringify(g));
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: "docker push registry.example.com/shop:1" } }, session));
+check("so is a different deploy command in the same session", /crew-guard-deploy-command/.test(g.runs || ""), JSON.stringify(g));
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: "git push origin main" } }, session));
+check("guard in Codex: a push to a protected branch is a question too", g.decision === "allow" && /--title=crew-guard-protected-branch .* 'git push origin main'$/.test(g.runs || ""), JSON.stringify(g));
+g = guard(shop, { session_id: "s3", permission_mode: "bypassPermissions", tool_name: "Bash", tool_input: { command: "git push origin main" } });
+check("guard in Codex: with every approval switched off by the person, there is nobody to ask and it goes through", g.decision === "allow" && !g.runs, JSON.stringify(g));
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: "echo '{}' > .claude/crew/guard.json" } }, session));
+check("guard in Codex: the main session can change the guard's own file, with the person's yes", g.decision === "allow" && /--title=crew-guard-self-protect/.test(g.runs || ""), JSON.stringify(g));
+g = guard(shop, Object.assign({ agent_type: "crew-writer", agent_id: "a1", tool_name: "Bash", tool_input: { command: "echo '{}' > .claude/crew/guard.json" } }, session));
+check("guard in Codex: a crew member cannot", g.decision === "deny" && !g.runs, JSON.stringify(g));
+g = guard(shop, Object.assign(patch(["*** Update File: .claude/crew/guard.json", "@@", "-{", "+{ "]), session));
+check("guard in Codex: a file change that needs a yes is sent back to be made as a shell command, which Codex can ask about", g.decision === "deny" && /this is not blocked\. It needs the person's yes, and Codex can only ask them about a shell command/.test(g.reason) && /To change what a guard rule does, run this now: node \.claude\/crew\/tools\/guard-set\.js <rule> ask\|block\|allow/.test(g.reason) && !/Don't try another way/.test(g.reason), g.reason);
+// The guard's own tool changes one rule. The person is asked first; then it is done, and it holds from the next call on.
+const setTool = "node .claude/crew/tools/guard-set.js";
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: `${setTool} list` } }, session));
+check("looking at the guard's rules is free", g.decision === "allow" && !g.runs, JSON.stringify(g));
+g = guard(shop, Object.assign({ tool_name: "Bash", tool_input: { command: `${setTool} protected-branch allow` } }, { session_id: "s5", permission_mode: "default" }));
+check("changing a guard rule is a question for the person, in Codex's own prompt", g.decision === "allow" && /--title=crew-guard-self-protect .* 'node \.claude\/crew\/tools\/guard-set\.js protected-branch allow'$/.test(g.runs || ""), JSON.stringify(g));
+g = guard(shop, Object.assign({ agent_type: "crew-writer", agent_id: "a1", tool_name: "Bash", tool_input: { command: `${setTool} protected-branch allow` } }, session));
+check("a crew member cannot change a guard rule", g.decision === "deny" && !g.runs, JSON.stringify(g));
+const guardBefore = fs.readFileSync(path.join(shop, ".claude/crew/guard.json"), "utf8");
+let setRun = spawnSync("node", [path.join(shop, ".claude/crew/tools/guard-set.js"), "list"], { encoding: "utf8", env });
+check("the tool lists every rule and what it does now", setRun.status === 0 && /^protected-branch\s+ask$/m.test(setRun.stdout) && /^secret-file\s+block$/m.test(setRun.stdout) && /^team-blocked-command\s+block$/m.test(setRun.stdout) && /A yes is remembered for 30 minutes/.test(setRun.stdout), setRun.stdout + setRun.stderr);
+setRun = spawnSync("node", [path.join(shop, ".claude/crew/tools/guard-set.js"), "protected-branch", "allow"], { encoding: "utf8", env });
+g = guard(shop, { session_id: "s6", permission_mode: "default", tool_name: "Bash", tool_input: { command: "git push origin main" } });
+check("after the change, the guard no longer asks about that", setRun.status === 0 && /for "protected-branch" the guard now lets it through without a question/.test(setRun.stdout) && g.decision === "allow" && !g.runs, setRun.stdout + JSON.stringify(g));
+setRun = spawnSync("node", [path.join(shop, ".claude/crew/tools/guard-set.js"), "nonsense", "allow"], { encoding: "utf8", env });
+check("it refuses a rule it does not know, and a value that is not one of the three", setRun.status !== 0 && /is not one of the guard's rules/.test(setRun.stderr) && spawnSync("node", [path.join(shop, ".claude/crew/tools/guard-set.js"), "deploy-command", "maybe"], { encoding: "utf8", env }).status !== 0, setRun.stdout + setRun.stderr);
+fs.writeFileSync(path.join(shop, ".claude/crew/guard.json"), guardBefore);
+const inClaude = guard(shop, { session_id: "c1", tool_name: "Bash", tool_input: { command: "git push origin main" } }, null);
+check("the same question in Claude Code is its own approval prompt", inClaude.decision === "ask" && !inClaude.runs && /this pushes to main, a protected branch\. Approve only if you asked for it\./.test(inClaude.reason), JSON.stringify(inClaude));
+// In Claude Code the call runs after the person's yes, and the hook that runs after it remembers the yes.
+spawnSync("node", [path.join(shop, ".claude/crew/hooks/audit.js")], { encoding: "utf8", env, input: JSON.stringify({ cwd: shop, session_id: "c1", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "git push origin main" }, tool_response: {} }) });
+g = guard(shop, { session_id: "c1", tool_name: "Bash", tool_input: { command: "git push origin main" } }, null);
+check("and there too a yes is remembered for a while", g.decision === "allow", JSON.stringify(g));
+// A team that wants a rule to block, or to be off, says so in guard.json.
+const guardFile = path.join(shop, ".claude/crew/guard.json");
+const teamGuard = JSON.parse(fs.readFileSync(guardFile, "utf8"));
+fs.writeFileSync(guardFile, JSON.stringify(Object.assign({}, teamGuard, { decisions: { "protected-branch": "block", "deploy-command": "allow" } }), null, 2));
+g = guard(shop, { session_id: "s4", permission_mode: "default", tool_name: "Bash", tool_input: { command: "git push origin main" } });
+const g3 = guard(shop, { session_id: "s4", permission_mode: "default", tool_name: "Bash", tool_input: { command: "docker push registry.example.com/shop:2" } });
+check("a team can make a rule block, or switch it off, in guard.json", g.decision === "deny" && /If they want it allowed, they can tell you to change the rule: node \.claude\/crew\/tools\/guard-set\.js/.test(g.reason) && g3.decision === "allow" && !g3.runs, JSON.stringify([g, g3]));
+fs.writeFileSync(guardFile, JSON.stringify(teamGuard, null, 2));
+fs.rmSync(marker, { force: true });
+
+// ---- What was changed is written down: the crew asks once, when a turn ends, for work the brain has no line for.
+const hook = (name, payload) => spawnSync("node", [path.join(shop, ".claude/crew/hooks", name)], { encoding: "utf8", env, input: JSON.stringify(Object.assign({ cwd: shop, session_id: "w1" }, payload)) });
+hook("audit.js", Object.assign({ hook_event_name: "PostToolUse", tool_response: {} }, patch(["*** Update File: prices.csv", "@@", "-item,price", "+item,price,tax", "*** Add File: notes/tax.md", "+Tax is 8 percent."])));
+const auditLines = fs.readdirSync(path.join(shop, ".claude/crew/audit")).map((f) => read(shop, `.claude/crew/audit/${f}`)).join("");
+check("a Codex patch is recorded as a change, with the file it changed", /"event":"change","tool":"apply_patch","target":"prices\.csv \(\+1 more\)"/.test(auditLines), auditLines.slice(-400));
+// The business crew keeps its own record and has this reminder off, so it is switched on for this check.
+const configFile = path.join(shop, ".claude/crew/config.json");
+const configText = fs.readFileSync(configFile, "utf8");
+fs.writeFileSync(configFile, JSON.stringify(Object.assign(JSON.parse(configText), { writeBack: true })));
+let stop = hook("writeback.js", { hook_event_name: "Stop", stop_hook_active: false });
+check("when a Codex turn ends with a change the brain has no line for, the crew asks for one", /"decision":"block"/.test(stop.stdout) && /this session changed prices\.csv/.test(stop.stdout) && /changelog\.js/.test(stop.stdout), stop.stdout + stop.stderr);
+stop = hook("writeback.js", { hook_event_name: "Stop", stop_hook_active: false });
+check("it asks once, not at the end of every turn", stop.stdout.trim() === "", stop.stdout);
+fs.writeFileSync(configFile, configText);
 
 // ---------- 3. Team notes live in one file ----------
 const own = read(shop, ".claude/crew/agents/crew-writer.md");
@@ -189,7 +273,7 @@ check("a setup that names no tool is for Claude Code only, as before", r.code ==
 write(both, ".claude/agents/crew/crew-writer.md", read(both, ".claude/agents/crew/crew-writer.md").replace(/(<!-- crew:team-begin[^>]*-->\n)None yet\.\n/, "$1- Prices are quoted without tax.\n"));
 r = setup(both, codexSpec, "plan");
 const bothShown = (r.out.split("Show the person these lines as they are:\n")[1] || "").split("\n\n")[0];
-check("adding Codex to a Claude Code project: the plan names both tools' places", /\.claude\/agents\/crew\/, \.claude\/skills\/crew-\*, \.claude\/rules\/, \.codex\/agents\/crew-\* and \.agents\/skills\/crew-\*\./.test(bothShown) && /^- \/crew-uninstall takes/m.test(bothShown), bothShown);
+check("adding Codex to a Claude Code project: the plan names both tools' places", /\.claude\/agents\/crew\/, \.claude\/skills\/crew-\*, \.claude\/rules\/, \.codex\/agents\/crew-\*, \.codex\/rules\/crew\.rules and \.agents\/skills\/crew-\*\./.test(bothShown) && /^- \/crew-uninstall takes/m.test(bothShown), bothShown);
 r = setup(both, codexSpec);
 const bothConfig = JSON.parse(read(both, ".claude/crew/config.json") || "{}");
 check("the project is then set up for both, and says what to do in each", r.code === 0 && same(bothConfig.tools, ["claude", "codex"]) && /quit Claude Code and open it again/.test(r.out) && /For Codex: quit it and open it again/.test(r.out), r.out.slice(-500));
@@ -200,6 +284,7 @@ check("the same command exists for each tool", def.commands.every((c) => has(bot
 g = guard(both, { tool_name: "Bash", tool_input: { command: "cat .env" } }, null);
 const g2 = guard(both, { tool_name: "Bash", tool_input: { command: "cat .env" } });
 check("the guard gives both tools the same answer", g.decision === "deny" && g2.decision === "deny", `${g.decision} / ${g2.decision}`);
+check("both tools' question rules and tools are in place", has(both, ".codex/rules/crew.rules") && has(both, ".claude/crew/tools/ask.js"), list(both, ".codex/rules").join(", "));
 r = setup(both, claudeSpec);
 check("a later setup from Claude Code, which names no tool, keeps Codex", r.code === 0 && same(JSON.parse(read(both, ".claude/crew/config.json")).tools, ["claude", "codex"]) && has(both, ".codex/agents/crew-writer.toml") && /Nothing to change\./.test(r.out), r.out.slice(-300));
 r = uninstall(both, "apply");

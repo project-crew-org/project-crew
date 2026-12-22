@@ -36,5 +36,5 @@ Get the approval without a question dialog: a dialog would cover the plan. Make 
 ## Rules
 
 - No write-back for this command: the tools it would use are gone.
-- A crew member never runs the uninstall. The guard blocks it for every agent but the main session, where the person approves it.
+- A crew member never runs the uninstall. The guard blocks it for every crew member. In the main session it asks the person.
 - A person can also run it without Claude Code, in a terminal in the project: `node .claude/crew/tools/uninstall.js plan`, then `apply`.

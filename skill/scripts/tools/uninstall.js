@@ -21,6 +21,7 @@ const SETTINGS_FILE = ".claude/settings.json";
 // A crew that is also set up for Codex has files where Codex looks for them.
 const CODEX_HOOKS_FILE = ".codex/hooks.json";
 const CODEX_AGENTS_DIR = ".codex/agents";
+const CODEX_RULES_FILE = ".codex/rules/crew.rules";
 const CODEX_SKILLS_DIR = ".agents/skills";
 
 function read(file) { try { return fs.readFileSync(file, "utf8"); } catch (e) { return null; } }
@@ -40,7 +41,7 @@ function listFiles(dir, base = dir) {
 // so a damaged or edited manifest can never make this script delete the team's own files.
 function isCrewPlace(rel) {
   return rel === RULES_FILE || rel === COMPANY_RULES_FILE || rel.startsWith(AGENTS_DIR + "/") || /^\.claude\/skills\/crew-[^/]+\//.test(rel)
-    || /^\.codex\/agents\/crew-[^/]+\.toml$/.test(rel) || /^\.agents\/skills\/crew-[^/]+\//.test(rel);
+    || /^\.codex\/agents\/crew-[^/]+\.toml$/.test(rel) || rel === CODEX_RULES_FILE || /^\.agents\/skills\/crew-[^/]+\//.test(rel);
 }
 
 // A project whose manifest is missing: find the crew's files by where they are and how they are marked.
@@ -57,6 +58,7 @@ function discover(project, cfg) {
   for (const f of listFiles(path.join(project, CODEX_AGENTS_DIR)).filter((x) => /^crew-[^/]+\.toml$/.test(x))) {
     if ((read(path.join(project, CODEX_AGENTS_DIR, f)) || "").includes(AGENT_MARK)) files.push(`${CODEX_AGENTS_DIR}/${f}`);
   }
+  if ((read(path.join(project, CODEX_RULES_FILE)) || "").startsWith("# Project Crew")) files.push(CODEX_RULES_FILE);
   let codexSkills = [];
   try { codexSkills = fs.readdirSync(path.join(project, CODEX_SKILLS_DIR)).filter((d) => d.startsWith("crew-")); } catch (e) { codexSkills = []; }
   for (const d of codexSkills) for (const f of listFiles(path.join(project, CODEX_SKILLS_DIR, d))) files.push(`${CODEX_SKILLS_DIR}/${d}/${f}`);
@@ -170,7 +172,7 @@ function buildPlan(project) {
   const dirs = new Set((manifest.dirs || []).filter((d) => [".claude", ".codex", ".agents"].some((top) => d === top || d.startsWith(top + "/"))));
   dirs.add(AGENTS_DIR);
   // With no manifest there is no record of which folders setup created, so the usual ones are tried: only an empty folder is ever removed.
-  if (manifest.discovered) for (const d of [".claude/agents", ".claude/skills", ".claude/rules", ".claude", CODEX_AGENTS_DIR, ".codex", CODEX_SKILLS_DIR, ".agents"]) dirs.add(d);
+  if (manifest.discovered) for (const d of [".claude/agents", ".claude/skills", ".claude/rules", ".claude", CODEX_AGENTS_DIR, ".codex/rules", ".codex", CODEX_SKILLS_DIR, ".agents"]) dirs.add(d);
   for (const rel of listed) {
     for (let d = path.posix.dirname(rel); /^\.(claude|agents)\/skills\/crew-/.test(d); d = path.posix.dirname(d)) dirs.add(d);
   }

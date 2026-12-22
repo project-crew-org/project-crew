@@ -1,7 +1,7 @@
 # FAQ
 
 **Does the crew push, merge or post anything?**
-No. It prepares commits, reviews and messages. You commit, push, post and merge. The guard blocks pushes to protected branches and merges over MCP even if an agent tries.
+Not on its own. It prepares commits, reviews and messages, and does these things when you ask for them. Before a push to a protected branch, a deploy or a merge, the guard asks you, and it runs when you say yes.
 
 **The session brief only shows my last two days. Does the crew forget the rest?**
 No. The brief is a short start-of-session summary. The brain keeps everything, and commands like `/crew-why` search all of it: decisions, meeting notes, the CHANGELOG and git history.
@@ -16,10 +16,10 @@ It adds files only in places with "crew" in the name: `crew-knowledge/`, `.claud
 The brain, the crew, the guard and the hooks are meant to be committed. Your daily log, your writing style and the audit log are gitignored and stay with you.
 
 **Can the crew read our secrets?**
-No. The guard blocks reading `.env` files, keys and credentials, so they never reach the model. Add project-specific secret files to `secretPaths` in `.claude/crew/guard.json`.
+Not without your yes. Before a `.env` file, a key or credentials are opened, the guard asks you. Using one is free: a key given to `ssh -i`, an env file given to a command. In a crew that is not for code, secrets are blocked. Add project-specific secret files to `secretPaths` in `.claude/crew/guard.json`.
 
-**The guard blocked something I need. What now?**
-Run the command yourself, outside the crew. If the rule is wrong for your team, a person can change `.claude/crew/guard.json`. Agents can't. `"enabled": false` turns the guard off, but keep branch protection on at your code host either way.
+**The guard asks too often, or stopped something it should not have. What now?**
+Tell the main session what happened and ask it to change the rule. It runs the guard's own tool for that, and the guard asks you before the change is made. Under `"decisions"` each rule can be `"ask"`, `"block"` or `"allow"`, so `"deploy-command": "allow"` stops the question before deploys. A yes is remembered for 30 minutes in a session (`guard.rememberMinutes` in `.claude/crew/settings.json`). `"enabled": false` turns the guard off, but keep branch protection on at your code host either way.
 
 **How do I change how an agent works for my team?**
 Write it in the agent's **Team notes** section in `.claude/agents/crew/<name>.md`, in the team charter or in team standards. Upgrades keep all three. Don't edit the rest of the agent or the crew's skills: upgrades refresh them.
@@ -61,7 +61,7 @@ To keep every session small, crew-main carries only the MCP servers your team ch
 No. Only the MCP servers your project declares in its `.mcp.json` shape the crew. Connectors from your own account stay yours: they work in your session as before, and nothing about them is written into the project. To include a server the whole team has, add it by name to `mcp.servers` in `.claude/crew/settings.json`.
 
 **Does it work with Codex?**
-Yes. In Codex, type `$crew-setup` in the project; in Claude Code, `/crew-setup --codex` adds Codex to a project that has the crew. Both tools then share one brain, one guard and one audit log. In Codex you trust the folder and approve the crew's hooks with `/hooks` first. The guard blocks there where it would ask you in Claude Code, because Codex cannot stop to ask. The guide lists every difference.
+Yes. In Codex, type `$crew-setup` in the project; in Claude Code, `/crew-setup --codex` adds Codex to a project that has the crew. Both tools then share one brain, one guard and one audit log. In Codex you trust the folder and approve the crew's hooks with `/hooks` first. The guard's questions come as Codex's own approval prompts, so you can answer them from a phone connected to the session too. The guide lists every difference.
 
 **How do I know there is a new version?**
 Run `/crew-update`. It checks the kit's repository, shows what's new and updates when you say yes. The session brief also says when the installed kit is newer than the project's crew. `CHANGELOG.md` says what changed.

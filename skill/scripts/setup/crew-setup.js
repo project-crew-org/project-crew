@@ -194,6 +194,7 @@ const TOOLS = ["claude", "codex"];
 const CODEX_HOOKS_FILE = path.join(".codex", "hooks.json");
 const CODEX_SESSION_FILE = path.join(".claude", "crew", "codex-session.md");
 const CREW_AGENTS_DIR = path.join(".claude", "crew", "agents");
+const CODEX_RULES_FILE = path.join(".codex", "rules", "crew.rules");
 function toolsOf(project, spec) {
   const cfg = C.readJson(path.join(project, ".claude", "crew", "config.json"), null);
   const had = cfg ? (Array.isArray(cfg.tools) && cfg.tools.length ? cfg.tools : ["claude"]) : [];
@@ -1052,6 +1053,8 @@ function buildPlan(project, spec, mode) {
   let codexHooks = prior.codexHooks || null;
   if (forCodex) {
     codexHooks = planCodexHooks(actions, project, prior);
+    // The rules that make Codex itself ask the person when the guard wants a yes.
+    planFile(actions, project, CODEX_RULES_FILE, X.rules(), { managed: true });
     const company = companyLayer();
     const companyRules = company ? read(path.join(COMPANY, "rules.md")) : null;
     const session = [
@@ -1088,11 +1091,11 @@ function planSummary(actions, project, spec) {
   const settings = actions.find((a) => a.path === SETTINGS_FILE && a.kind !== "skip");
   const lines = [];
   const tools = toolsOf(project, spec);
-  const places = [`${spec.brainDir}/`, ".claude/crew/"].concat(tools.includes("claude") ? [".claude/agents/crew/", ".claude/skills/crew-*", ".claude/rules/"] : [], tools.includes("codex") ? [".codex/agents/crew-*", ".agents/skills/crew-*"] : []);
+  const places = [`${spec.brainDir}/`, ".claude/crew/"].concat(tools.includes("claude") ? [".claude/agents/crew/", ".claude/skills/crew-*", ".claude/rules/"] : [], tools.includes("codex") ? [".codex/agents/crew-*", ".codex/rules/crew.rules", ".agents/skills/crew-*"] : []);
   lines.push(`Writes ${n("create")} new file${n("create") === 1 ? "" : "s"}${n("update") ? ` and refreshes ${n("update")}` : ""}, only in crew-named places: ${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}.`);
   const hooksFile = actions.find((a) => a.path === CODEX_HOOKS_FILE && a.kind !== "skip");
   if (hooksFile) lines.push(hooksFile.kind === "create" ? "Creates .codex/hooks.json for the crew's hooks in Codex." : "Changes .codex/hooks.json: it gets the crew's hooks. A copy of the file as it was is kept.");
-  if (tools.includes("codex")) lines.push("In Codex, trust this folder and approve the crew's hooks (type /hooks). Until you do, the guard does not run there. Where the guard would ask you in Claude Code, in Codex it blocks.");
+  if (tools.includes("codex")) lines.push("In Codex, trust this folder and approve the crew's hooks (type /hooks). Until you do, the guard does not run there. When the guard wants your yes, Codex asks you with its own approval prompt.");
   if (settings) lines.push(settings.kind === "create"
     ? "Creates .claude/settings.json for the crew's hooks (you have none yet)."
     : "Changes one file of yours: .claude/settings.json gets the crew's hooks. A copy of the file as it was is kept.");
@@ -1136,7 +1139,7 @@ function main() {
   const tools = toolsOf(project, spec);
   const done = [];
   if (tools.includes("claude")) done.push("Start a new session so the crew loads: quit Claude Code and open it again in this folder. /clear is not enough: it loads the guard and the rules, but the crew's main agent loads only when Claude Code starts.");
-  if (tools.includes("codex")) done.push(`${tools.includes("claude") ? "For Codex: quit it" : "Quit Codex"} and open it again in this folder. Trust the folder when it asks, then type /hooks and approve the crew's three hooks. Until then the guard does not run in Codex.`);
+  if (tools.includes("codex")) done.push(`${tools.includes("claude") ? "For Codex: quit it" : "Quit Codex"} and open it again in this folder. Trust the folder when it asks, then type /hooks and approve the crew's hooks. Until then the guard does not run in Codex.`);
   console.log(changed ? `Done. ${done.join("\n")}` : "Nothing to change.");
 }
 

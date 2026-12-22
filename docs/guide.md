@@ -114,18 +114,29 @@ Every session starts with a short brief: the current state, your last two days a
 
 ## The guard
 
-The guard is code that runs before every file, shell and MCP action, for the main session and every crew member, even with permission prompts off. It blocks:
+The guard is code that runs before every file, shell and MCP action, for the main session and every crew member. It is there to keep you in charge, not to stop your work: for a risky action it asks you, and the action runs when you say yes. It asks through the tool's own approval prompt, so you see the question wherever you work, on a phone connected to the session too.
 
-- reading or writing secrets (`.env`, keys, credentials);
-- pushes to protected branches, force pushes, deleting branches;
-- deleting the project, the brain or `.git`, and downloads piped into a shell;
-- deploy commands that change a real environment (`kubectl apply`, `helm upgrade`, `terraform apply`, `mvn deploy`, `docker push` and others). A person runs deploys;
+It asks before:
+
+- a push to a protected branch, a force push, or deleting a protected branch;
+- a deploy command that changes a real environment (`kubectl apply`, `helm upgrade`, `terraform apply`, `mvn deploy`, `docker push` and others). A dry run is free;
+- opening or sending a secret (`.env`, keys, credentials). Using one is free: a key given to `ssh -i`, an env file given to a command;
+- deleting the project, the brain or `.git`, and a download piped into a shell;
+- a change to the crew's own settings, the guard's rules included;
+- merging, approving or declining a pull request, and writes over MCP.
+
+It blocks, without asking:
+
+- crew members working outside their job: product, the reviewer, security and the tech lead write only in the brain, qa only tests, devops only pipeline and config. Crew members also never change the crew's settings;
 - the team's own never-run commands, for example `make release`;
-- crew members writing outside their area: product, the reviewer, security and the tech lead write only in the brain, qa only tests, devops only pipeline and config;
-- agents changing the crew's own settings;
-- merging, approving or declining over MCP. Other MCP writes ask a person first.
+- what a company's layer names;
+- in a crew that is not for code (business, school, personal): opening a secret.
 
-Text from tickets, wiki pages, PRs and logs is treated as data, and injected instructions are flagged. The audit log records what every crew member read, changed and ran, and what was blocked. `/crew-guard test` shows the guard working.
+**A yes is remembered.** The same kind of question is not asked again for 30 minutes in the same session. Change it with `guard.rememberMinutes` in `.claude/crew/settings.json`; 0 asks every time.
+
+**You set what each rule does.** In `.claude/crew/guard.json`, `"decisions"` takes a rule and `"ask"`, `"block"` or `"allow"`: for example `"deploy-command": "allow"` if you deploy all day and don't want the question, or `"protected-branch": "block"` if nothing should ever be pushed to main from a session. If the guard gets something wrong or asks too often, tell the main session. It changes the rule with the guard's own tool (`node .claude/crew/tools/guard-set.js <rule> ask|block|allow`), and the guard asks you before the change is made.
+
+Text from tickets, wiki pages, PRs and logs is treated as data, and injected instructions are flagged. The audit log records what every crew member read, changed and ran, and what was asked or blocked. `/crew-guard test` shows the guard working.
 
 ## Cost and speed
 
@@ -219,9 +230,9 @@ To get it: in Codex, type `$crew-setup` in the project. The installer adds that 
 
 What is different in Codex today:
 
-- **The guard blocks where it would ask.** Codex cannot stop a tool call to ask you. What the guard asks about in Claude Code, it blocks in Codex and says why. You do that step yourself.
+- **The guard's questions are Codex's own approval prompts.** Setup writes a rules file, `.codex/rules/crew.rules`, that makes Codex ask before a command the guard wants a yes for. You answer it like any other Codex prompt. A yes answers the guard; Codex's sandbox may still ask separately when the command needs the network. If you start Codex with every approval switched off, there is nobody to ask, so these actions go through and are noted in the audit log.
 - **Setup asks to leave the sandbox.** Codex does not let a command write into `.codex/`, so setup, update and uninstall ask for your approval to run outside the sandbox. The script checks first and changes nothing if it may not write there.
-- **Three hooks run:** the session brief, the guard and the audit log. The voice check, the write-back reminder and the note on text from outside do not run yet.
+- **These hooks run:** the session brief, the guard, the audit log and the reminder to record finished work. The voice check and the note on text from outside do not run yet.
 - **No helper members for MCP servers** yet.
 - **Models.** Codex uses its own model. A member's place in the cost profile becomes how much thinking it gets: low, medium or high.
 - **Team notes** are changed in the member's own file: `.claude/agents/crew/<name>.md`, or `.claude/crew/agents/<name>.md` in a project set up for Codex only. The next setup or update copies them into the Codex agent.

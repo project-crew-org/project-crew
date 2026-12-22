@@ -54,6 +54,11 @@ const DEFAULT_BRAIN_DIR = "crew-knowledge";
 // The team's own settings (.claude/crew/settings.json). Setup creates the file once; upgrades only add new keys.
 // Every reader gets these defaults for anything the file doesn't set.
 const DEFAULT_SETTINGS = {
+  guard: {
+    // A yes to one of the guard's questions also covers the same question for this many minutes, in the same
+    // session. 0: ask every time.
+    rememberMinutes: 30,
+  },
   freshness: {
     verifyDays: 90, // a section not verified for this many days counts as expired
     briefLines: 3, // at most this many freshness lines in the session brief
@@ -216,7 +221,79 @@ function resolvePaths(p, cwd) {
   return out;
 }
 
+// ---------- the guard's questions ----------
+// When the guard wants the person's yes, it keeps a small record of the question until it is answered, and it
+// remembers a yes for a while so the same question is not asked again and again. Both live in the crew's
+// state folder, which is never pushed.
+
+const crypto = require("crypto");
+
+function askId(text) {
+  return crypto.createHash("sha256").update(String(text)).digest("hex").slice(0, 10);
+}
+
+// What identifies one tool call. The guard keys its question on it, and the hook that runs after the call
+// finds the question again by it.
+function callId(payload) {
+  const input = (payload && payload.tool_input) || {};
+  const what = input.file_path || input.notebook_path || input.command || input.path || input.pattern || "";
+  return askId(JSON.stringify([payload && payload.session_id, payload && payload.tool_name, String(what)]));
+}
+
+function askFile(project, id) {
+  return path.join(crewDir(project), "state", "asks", `${String(id).replace(/[^a-z0-9]/gi, "")}.json`);
+}
+
+function writeAsk(project, id, record) {
+  const file = askFile(project, id);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(record) + "\n");
+}
+
+function readAsk(project, id) {
+  return readJson(askFile(project, id), null);
+}
+
+function removeAsk(project, id) {
+  try { fs.unlinkSync(askFile(project, id)); } catch (err) { /* already gone */ }
+}
+
+function approvalsFile(project) {
+  return path.join(crewDir(project), "state", "approvals.json");
+}
+
+// Did the person say yes to this question (rule and what it was about) a short while ago, in this session?
+function approved(project, session, key) {
+  const all = readJson(approvalsFile(project), {});
+  const until = ((all || {})[String(session || "")] || {})[key];
+  return typeof until === "number" && until > Date.now();
+}
+
+function rememberApproval(project, session, key) {
+  const minutes = Number((loadSettings(project).guard || {}).rememberMinutes);
+  if (!(minutes > 0) || !key) return;
+  const file = approvalsFile(project);
+  const all = readJson(file, {}) || {};
+  const now = Date.now();
+  // Answers that ran out are dropped, so the file stays small.
+  for (const s of Object.keys(all)) {
+    for (const k of Object.keys(all[s] || {})) if (!(all[s][k] > now)) delete all[s][k];
+    if (!Object.keys(all[s] || {}).length) delete all[s];
+  }
+  const s = String(session || "");
+  all[s] = Object.assign({}, all[s], { [key]: now + minutes * 60000 });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(all) + "\n");
+}
+
 module.exports = {
+  askId,
+  callId,
+  writeAsk,
+  readAsk,
+  removeAsk,
+  approved,
+  rememberApproval,
   readStdin,
   projectDir,
   crewDir,

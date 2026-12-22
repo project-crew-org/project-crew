@@ -48,7 +48,7 @@ Questions:
 - Cover every acceptance criterion and every edge case in the spec first, then the obvious failure paths.
 - Short on time: acceptance criteria, money, permissions, data integrity and the reported bug come first. Then spec edge cases, error paths and migrations up and down. Rare and cosmetic cases last.
 - Where tests can't reach (layout, a device, a third-party sandbox), check by hand and record what, where and what you saw.
-- Never test against production or with real customer data.
+- Don't test against production or with real customer data, unless the person asked for exactly that.
 - A flaky test gets reported, not rerun until green. Never skip, disable or weaken a test to pass the suite.
 
 ## Self-check

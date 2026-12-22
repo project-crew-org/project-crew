@@ -136,7 +136,7 @@ check("setup creates settings.json with the defaults", made.freshness.verifyDays
 fs.writeFileSync(settingsFile, JSON.stringify({ freshness: { verifyDays: 30 } }, null, 2));
 const out = spawnSync("node", [setupJs, "apply", spec, "--project", proj], { encoding: "utf8" }).stdout;
 const after = JSON.parse(fs.readFileSync(settingsFile, "utf8"));
-check("upgrade keeps the team's values and adds only what is missing", after.freshness.verifyDays === 30 && after.freshness.briefLines === 3 && after.brief.staleDays === 7 && /adds new settings: freshness\.briefLines, freshness\.minChangedFiles, brief/.test(out), out + JSON.stringify(after));
+check("upgrade keeps the team's values and adds only what is missing", after.freshness.verifyDays === 30 && after.freshness.briefLines === 3 && after.brief.staleDays === 7 && /adds new settings: guard, freshness\.briefLines, freshness\.minChangedFiles, brief/.test(out), out + JSON.stringify(after));
 const again = spawnSync("node", [setupJs, "apply", spec, "--project", proj], { encoding: "utf8" }).stdout;
 check("running setup again changes nothing", /Nothing to change/.test(again), again);
 const tpl = fs.readFileSync(path.join(proj, "knowledge/CURRENT-STATE.md"), "utf8");

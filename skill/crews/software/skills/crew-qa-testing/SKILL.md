@@ -13,7 +13,7 @@ The goal is an honest answer to one question, with evidence: can this ship? You 
 1. **Read the spec.** Use `{{brainDir}}/current/work/tasks/<slug>/spec.md` when there is one. Number every acceptance criterion; these are your pass and fail lines. If one is unclear or can't be tested, ask product or the tech lead before you start. Don't guess what "fast" means.
 2. **Find what changed.** Read the diff or ask the builder. Note the roles, the data and the surfaces touched. The neighbours of the change are your regression areas.
 3. **Plan, scaled to risk.** One or more cases per criterion, main path first. Add the edge cases from the checklist that fit this change, the regression areas, and what you will not test and why. A wording change needs a quick look; payments, migrations and permissions need depth.
-4. **Prepare data.** Use the project's fixtures and factories, or make up data (Sam, Priya, ABC-123). Never real customer data, never production. Record the commit you test; a result without a version can't be reproduced.
+4. **Prepare data.** Use the project's fixtures and factories, or make up data (Sam, Priya, ABC-123). Real customer data or production only when the person asked for it. Record the commit you test; a result without a version can't be reproduced.
 5. **Run the suite** for the change and the areas around it. A failing test is a lead: say whether the product, the test or the environment is wrong. A flaky test: re-run once to confirm, then report it apart. Never re-run until green and call it a pass.
 6. **Write and run the cases.** Record each as pass, fail, blocked or not tested. Explore around a failure; one bug often hides another nearby.
 7. **Report** with the formats below. Lead with the verdict.

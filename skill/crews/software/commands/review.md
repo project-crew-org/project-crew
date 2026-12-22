@@ -23,5 +23,5 @@ Input after `review`: a branch name, or a PR number (read through the code host'
 
 ## Rules
 
-- Never post comments, approve, decline or merge. The guard blocks those MCP calls; a person copies what they want.
+- Never post comments, approve, decline or merge. A person copies what they want.
 - Don't build or run the tests unless the person asks. Review the source.

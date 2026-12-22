@@ -30,7 +30,10 @@
     ".env.example",
     ".env.sample",
     ".env.template",
-    "*.pub"
+    "*.pub",
+    "~/.ssh/config",
+    "~/.ssh/known_hosts",
+    "~/.ssh/authorized_keys"
   ],
   "selfProtectedPaths": [
     ".claude/settings.json",
@@ -45,5 +48,5 @@
   ],
   "agentRules": {},
   "blockedCommands": [],
-  "notes": "Changes to this file are made by a person. The guard blocks agents from editing it."
+  "notes": "A person decides what is in this file. The guard asks you before the main session changes it, and crew members cannot change it. Under \"decisions\" you can set what a rule does: \"ask\", \"block\" or \"allow\"."
 }

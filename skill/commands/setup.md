@@ -111,7 +111,7 @@ A crew can be set up for Claude Code, for Codex, or for both in one project. The
 
 - **In Codex** the members are `.codex/agents/crew-*.toml`, the skills and commands are `.agents/skills/crew-*` (a command is called as `$crew-build`), and the hooks are in `.codex/hooks.json`. The crew's rules and the main session's playbook are given to the session when it starts.
 - **The person has two things to do in Codex:** trust the folder, and approve the crew's hooks with `/hooks`. Until then the guard does not run there. Always say this.
-- **The guard blocks where it would ask.** Codex cannot stop a tool call to ask the person. Say what was blocked; the person does that step themselves.
+- **The guard's questions are Codex's own approval prompts.** Setup writes `.codex/rules/crew.rules`, which makes Codex ask before a command the guard wants a yes for. The prompt shows wherever the person works, on a phone connected to the session too. A file change that needs a yes is made as a shell command, so that Codex can ask about it. If Codex was started with every approval switched off, there is nobody to ask and these go through.
 - **Codex's sandbox does not let a command write into `.codex/`.** The script checks first, writes nothing if it may not, and says so. Run it again with the person's approval to run outside the sandbox.
 - **Team notes** are changed in the member's own file: `.claude/agents/crew/<name>.md`, or `.claude/crew/agents/<name>.md` in a project set up for Codex only. The next setup or upgrade copies them into the Codex agent.
 - **Not in Codex yet:** helper members for MCP servers, the voice check, the write-back reminder and the note on text from outside. A member's model becomes how much thinking it gets (low, medium or high).

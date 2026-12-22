@@ -10,7 +10,7 @@ One command, `/crew-setup` (`$crew-setup` in Codex), gives any repo, or any fold
 
 - **A brain:** the project's current state, decisions, meetings and your daily log, in its own `crew-knowledge/` folder. It can learn from the team's existing docs without moving them. Every session starts briefed from it.
 - **A crew:** a main agent your sessions start as, a tech lead, a product agent, a builder for each part of the code, a code reviewer, a security reviewer, a QA engineer and a DevOps engineer. Each has its own skills, model and limits, and none of them judges its own work.
-- **A guard:** code that runs before every action and blocks the risky ones, like reading secrets or pushing to a protected branch.
+- **A guard:** code that runs before every action. Before a risky one, like a push to a protected branch, a deploy or opening a secret, it asks you with the tool's own approval prompt, and the action runs when you say yes. It blocks what a crew member's job does not include.
 
 The crew prepares, builds and reviews. People decide.
 

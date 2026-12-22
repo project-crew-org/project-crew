@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- The guard asks instead of blocking. Before a push to a protected branch, a deploy, a destructive command, opening a secret or a change to the crew's own settings, it asks you, and the action runs when you say yes. It still blocks what a crew member's job does not include, the team's never-run list and what a company's layer names.
+- In Codex the question is Codex's own approval prompt, so you can answer it wherever you work, on a phone connected to the session too. Setup writes the rules file that makes Codex ask. Run `$crew-update`, then restart Codex and approve the crew's hooks again with `/hooks`.
+- A yes is remembered for 30 minutes in a session, so one deploy is not five questions. Change it with `guard.rememberMinutes` in `.claude/crew/settings.json`.
+- You set what each rule does: ask, block or allow. When the guard gets something wrong or asks too often, tell the main session. It changes the rule with the guard's own tool (`node .claude/crew/tools/guard-set.js <rule> ask|block|allow`, or `unprotect <branch>`), and the guard asks you before that change. You are never stuck behind a rule.
+- Far fewer false alarms. A key given to `ssh -i`, an env file given to a command, a command run on another machine, a health check piped into `python3 -m json.tool`, `kubectl rollout status` and dry runs no longer stop anything.
+- The crew does what you asked, in full. Its rules now say plainly that a request on your own systems (copy production data to this machine, show real records, deploy) is carried out as asked, without limits or warnings you did not ask for.
+- In Codex the crew now reminds itself to record finished work in the brain, as it does in Claude Code.
+
 ## 0.3.0
 
 - Codex. A crew can now be set up for Codex, or for Claude Code and Codex in the same project, with one brain, one guard and one audit log. In Codex, type `$crew-setup`; in Claude Code, `/crew-setup --codex` adds Codex to a project. The members become Codex agents, the skills and commands become Codex skills (`$crew-build` and the rest), and the session starts with the crew's brief, rules and playbook.

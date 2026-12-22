@@ -1,5 +1,5 @@
 {
-  "notes": "What the company's guard blocks in every project, on top of the kit's defaults and the team's own guard.json. List only what you add. A team can add more; it cannot take from this.",
+  "notes": "What the company's guard blocks in every project, on top of the kit's defaults and the team's own guard.json. List only what you add. A team can add more; it cannot take from this. What is named here blocks, without a question. Under \"decisions\" the company can also make one of the kit's rules stricter for every team, for example \"deploy-command\": \"block\".",
   "protectedBranches": ["production", "hotfix/*"],
   "secretPaths": ["*.kdbx", "**/customer-exports/**"],
   "secretAllow": [],

@@ -2,7 +2,7 @@
   "enabled": true,
   "protectedBranches": ["main", "master"],
   "secretPaths": [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*", "credentials", "credentials.*", ".netrc", ".git-credentials", "*.kdbx", "passwords", "passwords.*", "**/passwords/**", "~/.aws/**", "~/.ssh/**"],
-  "secretAllow": [".env.example", "*.pub"],
+  "secretAllow": [".env.example", "*.pub", "~/.ssh/config", "~/.ssh/known_hosts", "~/.ssh/authorized_keys"],
   "selfProtectedPaths": [".claude/settings.json", ".claude/settings.local.json", ".claude/crew/**", ".mcp.json"],
   "crewDefinitionPaths": [".claude/agents/**", ".claude/skills/**", ".claude/rules/crew*.md"],
   "agentRules": {
@@ -14,5 +14,5 @@
     "block": ["merge", "approve", "decline"],
     "ask": ["create", "update", "add", "comment", "post", "edit", "assign", "upload", "put", "patch", "set", "move", "link", "publish", "write", "reply", "send", "forward", "respond", "delete", "remove", "trash"]
   },
-  "notes": "Changes to this file are made by a person. The guard blocks agents from editing it. Reading your calendar and mail is allowed. Every change to them (a new event, a moved or removed one, a draft, a sent or deleted message) asks you first: that is the mcp.ask list. The two crew members write only in the brain and have no access to your calendar or mail. Add folders the crew should not read at all (scans of ID papers, bank statements, medical records) to secretPaths."
+  "notes": "A person decides what is in this file. The guard asks you before the main session changes it, and crew members cannot change it. Under \"decisions\" you can set what a rule does: \"ask\", \"block\" or \"allow\". Reading your calendar and mail is allowed. Every change to them (a new event, a moved or removed one, a draft, a sent or deleted message) asks you first: that is the mcp.ask list. The two crew members write only in the brain and have no access to your calendar or mail. Add folders the crew should not read at all (scans of ID papers, bank statements, medical records) to secretPaths."
 }

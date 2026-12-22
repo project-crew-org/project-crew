@@ -44,7 +44,7 @@ check("briefing skips crew bookkeeping lines", !/Set up Project Crew/.test(r.out
 check("fresh current state: no age warning", !/days ago/.test(r.out), r.out);
 check("rules ask for the Read tool and no em dashes", /Read tool/.test(r.out) && /No em or en dashes/.test(r.out), r.out);
 check("briefing counts blocked backlog items", /1 item is blocked/.test(r.out), r.out);
-check("briefing lists the crew rules", /Crew rules:/.test(r.out) && /Never push, commit/.test(r.out), r.out);
+check("briefing lists the crew rules", /Crew rules:/.test(r.out) && /Don't push, commit, comment, approve, merge or deploy on your own\. When the person asks, do it/.test(r.out) && /It is the person's project\. Do what they asked in full/.test(r.out), r.out);
 r = hook("brain-load.js", { hook_event_name: "SessionStart", source: "startup", session_id: "s1" }, [], { CREW_TODAY: "2026-12-20" });
 check("old current state gets an age warning", /last dated 2026-12-01, 19 days ago/.test(r.out), r.out);
 const bannerState = fs.readFileSync(path.join(project, "knowledge/CURRENT-STATE.md"), "utf8");

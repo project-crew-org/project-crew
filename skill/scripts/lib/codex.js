@@ -14,7 +14,11 @@ function hooks() {
   return {
     SessionStart: one("brain-load.js", "--tool codex"),
     PreToolUse: one("guard.js", "--tool codex"),
+    // Runs when Codex is about to show its own approval prompt: the guard notes that the person was asked.
+    PermissionRequest: one("guard.js", "--tool codex"),
     PostToolUse: one("audit.js"),
+    // When a turn ends with changes the brain has no record of yet, the crew asks once for one line.
+    Stop: one("writeback.js"),
   };
 }
 
@@ -97,6 +101,47 @@ function agent(markdown, source) {
   ].filter((l) => l !== null).join("\n");
 }
 
+// ---- Questions for the person, shown by Codex itself.
+// A hook cannot ask in Codex, but Codex asks before any command that one of its rules marks "prompt". The guard
+// hands a command that needs a yes to the crew's ask tool, started as "node --title=crew-guard-<rule> ...". These
+// rules match that start, so Codex shows its own approval prompt, with these words, wherever the person is
+// working: in the terminal, in the app, or on a phone connected to it.
+const ASK_WORDS = {
+  "deploy-command": "this changes a real environment",
+  "protected-branch": "this pushes to, or deletes, a protected branch",
+  "force-push": "this is a force push, which rewrites history on the remote",
+  "push-all": "this pushes all branches at once",
+  "push-unknown": "the guard could not tell which branch this push goes to",
+  "destructive-git": "this throws away commits or untracked work",
+  "destructive-rm": "this deletes the project, the brain or a repository",
+  "secret-file": "this shows or sends a file that looks like a secret",
+  "self-protect": "this changes the crew's own settings or the guard",
+  "crew-definition": "this changes a crew agent or skill",
+  "crew-uninstall": "this removes Project Crew from the project",
+  "crew-tool-write": "this changes something outside this folder",
+  "curl-pipe-shell": "this runs a download as code",
+  "merge-approve": "this merges or approves a pull request",
+  "ask": "the crew's guard wants your yes for this",
+};
+const askTitle = (rule) => `crew-guard-${Object.prototype.hasOwnProperty.call(ASK_WORDS, rule) ? rule : "ask"}`;
+
+function rules() {
+  const head = [
+    "# Project Crew: the guard's questions, asked by Codex itself. Setup writes this file and every upgrade",
+    "# rewrites it. Which actions need a yes is decided in .claude/crew/guard.json, not here.",
+    "",
+  ];
+  const body = Object.entries(ASK_WORDS).map(([rule, words]) => [
+    "prefix_rule(",
+    `    pattern = ["node", "--title=${askTitle(rule)}"],`,
+    '    decision = "prompt",',
+    `    justification = ${JSON.stringify(`Crew guard: ${words}. Say yes only if you asked for it.`)},`,
+    ")",
+    "",
+  ].join("\n"));
+  return head.join("\n") + body.join("\n");
+}
+
 // Codex runs commands in a sandbox that does not let them write into .codex/. A setup or an uninstall started from
 // Codex would stop half way, so the script finds out first, before it writes anything, and says what to do.
 // `paths` are the project-relative paths it is about to write or remove.
@@ -120,4 +165,4 @@ function checkWritable(project, paths) {
   }
 }
 
-module.exports = { checkWritable, hooks, hookCommand, shortcut, skill, agent, effortFor, bodyOf, frontmatterOf, SHORTCUT_POLICY, NOTES };
+module.exports = { checkWritable, rules, askTitle, ASK_WORDS, hooks, hookCommand, shortcut, skill, agent, effortFor, bodyOf, frontmatterOf, SHORTCUT_POLICY, NOTES };
