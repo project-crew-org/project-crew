@@ -2,6 +2,9 @@
 // Project Crew write-back reminder.
 // Stop: if this session changed files but the brain has no record of it yet, ask once for a CHANGELOG and daily line.
 //       Loop-safe: never fires when stop_hook_active is set, and nudges once per change.
+//       In Codex it never asks: there the reply the person reads is the last message of the turn, and a
+//       reminder at that point would put "logs updated" where their answer should be. The gap is saved for
+//       the next session's briefing instead.
 // SessionEnd (--end): can't ask anymore, so it saves the gap for the next session's briefing.
 "use strict";
 
@@ -31,6 +34,8 @@ function gap(events, brain) {
   let lastRecord = -1;
   const changes = [];
   events.forEach((e, i) => {
+    // The crew's own tools write the CHANGELOG and the daily log. Running one is a record too.
+    if (e.event === "run" && /crew\/tools\/(changelog|daily-log)\.js/.test(String(e.target || ""))) { lastRecord = i; return; }
     if (e.event !== "change" || !e.target) return;
     const t = String(e.target).replace(/ \(\+\d+ more\)$/, "");
     const isRecord = t.startsWith(brain + "/") && (/CHANGELOG\.md$/.test(t) || /daily\.md$/.test(t));
@@ -49,13 +54,20 @@ async function main() {
   if (!cfg.brainDir || cfg.writeBack === false) return; // a kind of crew can switch the reminder off
   const brain = cfg.brainDir;
   const ending = process.argv.includes("--end") || payload.hook_event_name === "SessionEnd";
+  // Codex names the turn in what it sends; Claude Code does not.
+  const codex = payload.turn_id !== undefined;
+  const pendingFile = path.join(C.crewDir(project), "state", "pending-writeback.json");
   const { open, lastIndex } = gap(sessionEvents(project, payload.session_id), brain);
-  if (!open.length) return;
+  if (!open.length) {
+    // Everything is recorded. A gap this same session noted earlier is closed.
+    if (codex && (C.readJson(pendingFile, {}) || {}).session === payload.session_id) { try { fs.unlinkSync(pendingFile); } catch (err) { /* already gone */ } }
+    return;
+  }
   const files = [...new Set(open.map((c) => c.t))];
   const stateDir = path.join(C.crewDir(project), "state");
 
-  if (ending) {
-    C.appendLine(path.join(stateDir, "pending.log"), { ts: new Date().toISOString(), session: payload.session_id, files });
+  if (ending || codex) {
+    if (ending) C.appendLine(path.join(stateDir, "pending.log"), { ts: new Date().toISOString(), session: payload.session_id, files });
     try {
       fs.mkdirSync(stateDir, { recursive: true });
       fs.writeFileSync(path.join(stateDir, "pending-writeback.json"), JSON.stringify({ ts: new Date().toISOString(), session: payload.session_id, files }, null, 2));
@@ -76,7 +88,7 @@ async function main() {
   const shown = files.slice(0, 4).join(", ") + (files.length > 4 ? ` and ${files.length - 4} more` : "");
   process.stdout.write(JSON.stringify({
     decision: "block",
-    reason: `Project Crew write-back: this session changed ${shown}, and the brain has no record of it yet. Add one line to ${brain}/CHANGELOG.md (node .claude/crew/tools/changelog.js "<line>") and one to ${daily} (node .claude/crew/tools/daily-log.js "<line>"), in the team voice. If it was only a throwaway experiment, say that in one line instead. Then finish.`,
+    reason: `Project Crew write-back: this session changed ${shown}, and the brain has no record of it yet. Add one line to ${brain}/CHANGELOG.md (node .claude/crew/tools/changelog.js "<line>") and one to ${daily} (node .claude/crew/tools/daily-log.js "<line>"), in the team voice. If it was only a throwaway experiment, say that in one line instead. Do it quietly: the person's answer is what you already wrote, so don't replace it with a report about the logs.`,
   }));
 }
 

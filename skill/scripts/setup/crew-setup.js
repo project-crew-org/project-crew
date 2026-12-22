@@ -1096,6 +1096,7 @@ function planSummary(actions, project, spec) {
   const hooksFile = actions.find((a) => a.path === CODEX_HOOKS_FILE && a.kind !== "skip");
   if (hooksFile) lines.push(hooksFile.kind === "create" ? "Creates .codex/hooks.json for the crew's hooks in Codex." : "Changes .codex/hooks.json: it gets the crew's hooks. A copy of the file as it was is kept.");
   if (tools.includes("codex")) lines.push("In Codex, trust this folder and approve the crew's hooks (type /hooks). Until you do, the guard does not run there. When the guard wants your yes, Codex asks you with its own approval prompt.");
+  if (tools.includes("codex")) lines.push("Codex can only ask when it is allowed to. In Full Access it never asks, and the guard then lets these actions through. To be asked, set approval_policy = \"on-request\" (with sandbox_mode = \"danger-full-access\" to keep full access) in ~/.codex/config.toml, and in the Codex app choose the custom permissions mode.");
   if (settings) lines.push(settings.kind === "create"
     ? "Creates .claude/settings.json for the crew's hooks (you have none yet)."
     : "Changes one file of yours: .claude/settings.json gets the crew's hooks. A copy of the file as it was is kept.");

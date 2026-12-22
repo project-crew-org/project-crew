@@ -61,7 +61,7 @@ To keep every session small, crew-main carries only the MCP servers your team ch
 No. Only the MCP servers your project declares in its `.mcp.json` shape the crew. Connectors from your own account stay yours: they work in your session as before, and nothing about them is written into the project. To include a server the whole team has, add it by name to `mcp.servers` in `.claude/crew/settings.json`.
 
 **Does it work with Codex?**
-Yes. In Codex, type `$crew-setup` in the project; in Claude Code, `/crew-setup --codex` adds Codex to a project that has the crew. Both tools then share one brain, one guard and one audit log. In Codex you trust the folder and approve the crew's hooks with `/hooks` first. The guard's questions come as Codex's own approval prompts, so you can answer them from a phone connected to the session too. The guide lists every difference.
+Yes. In Codex, type `$crew-setup` in the project; in Claude Code, `/crew-setup --codex` adds Codex to a project that has the crew. Both tools then share one brain, one guard and one audit log. In Codex you trust the folder and approve the crew's hooks with `/hooks` first. The guard's questions come as Codex's own approval prompts, so you can answer them from a phone connected to the session too. Codex's Full Access mode never asks, so there the guard lets its questions through; the guide says which setting gives you full access and the prompts. The guide lists every difference.
 
 **How do I know there is a new version?**
 Run `/crew-update`. It checks the kit's repository, shows what's new and updates when you say yes. The session brief also says when the installed kit is newer than the project's crew. `CHANGELOG.md` says what changed.

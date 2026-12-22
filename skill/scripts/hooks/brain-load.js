@@ -168,7 +168,7 @@ function briefing(project, rulesOnly) {
       if (changelogTime > Date.parse(pending.ts)) {
         try { fs.unlinkSync(pendingFile); } catch (err) { /* already gone */ }
       } else {
-        out.push(`Write-back left from the last session: ${pending.files.slice(0, 5).join(", ")} changed with no CHANGELOG entry. Record it first.`);
+        out.push(`Write-back left from the last session: ${pending.files.slice(0, 5).join(", ")} changed with no CHANGELOG entry. Add a line for it (node .claude/crew/tools/changelog.js "<line>") alongside the next work, without making the person wait for it.`);
       }
     }
   }

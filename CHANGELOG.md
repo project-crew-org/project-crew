@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- In Codex, the reminder to record finished work no longer takes the place of your answer. It fired at the end of every turn, and the reply you read became "logs updated". Now Codex is never held up for it: work the brain has no line for is noted and shows in the next session's brief.
+- The reminder now sees a record made with the crew's own changelog and daily-log tools. Before, it kept saying the brain had no record, and listed every file of the session again.
+- Setup, the guide and the FAQ say which Codex mode shows the guard's questions: Full Access never asks, so use approvals on request with full access.
+
 ## 0.4.0
 
 - The guard asks instead of blocking. Before a push to a protected branch, a deploy, a destructive command, opening a secret or a change to the crew's own settings, it asks you, and the action runs when you say yes. It still blocks what a crew member's job does not include, the team's never-run list and what a company's layer names.

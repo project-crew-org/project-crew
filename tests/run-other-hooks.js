@@ -92,6 +92,19 @@ logChange("src/main/Other.java");
 logChange("knowledge/personal/sam/daily.md");
 r = hook("writeback.js", { hook_event_name: "Stop", session_id: "w1", stop_hook_active: false });
 check("changes recorded after the edit: no nudge", r.out.trim() === "", r.out);
+// A record made with the crew's own tool counts, the way the rules tell the crew to make it.
+logChange("src/main/ViaTool.java", "w5");
+fs.appendFileSync(auditFile, JSON.stringify({ ts: new Date().toISOString(), session: "w5", agent: "main", event: "run", tool: "Bash", target: "node .claude/crew/tools/changelog.js \"Order search added\"" }) + "\n");
+r = hook("writeback.js", { hook_event_name: "Stop", session_id: "w5", stop_hook_active: false });
+check("a record made with the crew's changelog tool counts: no nudge", r.out.trim() === "", r.out);
+// In Codex the last message of a turn is the reply the person reads, so the crew never asks there.
+logChange("src/main/InCodex.java", "w6");
+r = hook("writeback.js", { hook_event_name: "Stop", session_id: "w6", turn_id: "t1", stop_hook_active: false });
+const noted = json(fs.readFileSync(path.join(project, ".claude/crew/state/pending-writeback.json"), "utf8"));
+check("in Codex the turn is never held up: the gap is noted for the next briefing", r.out.trim() === "" && noted && noted.session === "w6" && noted.files.includes("src/main/InCodex.java"), r.out + JSON.stringify(noted));
+fs.appendFileSync(auditFile, JSON.stringify({ ts: new Date().toISOString(), session: "w6", agent: "main", event: "run", tool: "Bash", target: "node .claude/crew/tools/daily-log.js \"done\"" }) + "\n");
+r = hook("writeback.js", { hook_event_name: "Stop", session_id: "w6", turn_id: "t2", stop_hook_active: false });
+check("and once the work is recorded, the note is taken away", r.out.trim() === "" && !fs.existsSync(path.join(project, ".claude/crew/state/pending-writeback.json")), r.out);
 logChange("src/main/Late.java", "w2");
 r = hook("writeback.js", { hook_event_name: "Stop", session_id: "q1", stop_hook_active: false });
 check("a session with no changes is never nudged", r.out.trim() === "", r.out);

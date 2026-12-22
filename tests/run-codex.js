@@ -215,9 +215,11 @@ const configFile = path.join(shop, ".claude/crew/config.json");
 const configText = fs.readFileSync(configFile, "utf8");
 fs.writeFileSync(configFile, JSON.stringify(Object.assign(JSON.parse(configText), { writeBack: true })));
 let stop = hook("writeback.js", { hook_event_name: "Stop", stop_hook_active: false });
-check("when a Codex turn ends with a change the brain has no line for, the crew asks for one", /"decision":"block"/.test(stop.stdout) && /this session changed prices\.csv/.test(stop.stdout) && /changelog\.js/.test(stop.stdout), stop.stdout + stop.stderr);
-stop = hook("writeback.js", { hook_event_name: "Stop", stop_hook_active: false });
-check("it asks once, not at the end of every turn", stop.stdout.trim() === "", stop.stdout);
+check("in Claude Code, a turn that ends with a change the brain has no line for is asked for one", /"decision":"block"/.test(stop.stdout) && /this session changed prices\.csv/.test(stop.stdout) && /changelog\.js/.test(stop.stdout), stop.stdout + stop.stderr);
+// Codex shows the last message of a turn as the reply. A reminder there would take the place of the answer.
+hook("audit.js", Object.assign({ hook_event_name: "PostToolUse", tool_response: {}, session_id: "w2" }, patch(["*** Update File: prices.csv", "@@", "-a", "+b"])));
+stop = hook("writeback.js", { hook_event_name: "Stop", stop_hook_active: false, session_id: "w2", turn_id: "t1" });
+check("in Codex the end of a turn is never held up: the person's answer stays the last message", stop.stdout.trim() === "" && (read(shop, ".claude/crew/state/pending-writeback.json") || "").includes("prices.csv"), stop.stdout + stop.stderr);
 fs.writeFileSync(configFile, configText);
 
 // ---------- 3. Team notes live in one file ----------
