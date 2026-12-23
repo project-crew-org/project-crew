@@ -148,7 +148,7 @@ const askTool = (id) => spawnSync("node", ["--title=crew-guard-deploy-command", 
 write(tmp, "bin/npm", "#!/bin/sh\necho \"npm $*\"\n");
 fs.chmodSync(path.join(tmp, "bin/npm"), 0o755);
 let ran = askTool(handed ? handed[1] : "none");
-check("the ask tool runs nothing when Codex did not ask the person", ran.status !== 0 && /Codex did not ask the person about this, so nothing was run/.test(ran.stderr) && !fs.existsSync(marker), ran.stdout + ran.stderr);
+check("the ask tool runs nothing when Codex did not ask the person", ran.status !== 0 && /Codex ran this without showing its approval prompt, so nothing was run/.test(ran.stderr) && !fs.existsSync(marker), ran.stdout + ran.stderr);
 // Codex is about to show its prompt: it tells the guard, which notes it and answers nothing, so the prompt is shown.
 let noted = spawnSync("node", [path.join(shop, ".claude/crew/hooks/guard.js"), "--tool", "codex"], { encoding: "utf8", env, input: JSON.stringify(Object.assign({ cwd: shop, hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: g.runs } }, session)) });
 check("when Codex is about to ask, the guard notes it and leaves the answer to the person", noted.status === 0 && noted.stdout.trim() === "", noted.stdout + noted.stderr);
@@ -204,6 +204,90 @@ const g3 = guard(shop, { session_id: "s4", permission_mode: "default", tool_name
 check("a team can make a rule block, or switch it off, in guard.json", g.decision === "deny" && /If they want it allowed, they can tell you to change the rule: node \.claude\/crew\/tools\/guard-set\.js/.test(g.reason) && g3.decision === "allow" && !g3.runs, JSON.stringify([g, g3]));
 fs.writeFileSync(guardFile, JSON.stringify(teamGuard, null, 2));
 fs.rmSync(marker, { force: true });
+
+// ---- The line handed to Codex must be one Codex can read, whatever is in the command. Codex reads a plain line
+// only: bare words and single-quoted text. A quote written inside single quotes the usual way made it run the
+// line without asking, so the guard never writes one.
+const nasty = [
+  "ssh -i ~/.ssh/key deploy@example.com 'cd /srv/app && ./deploy.sh' && git push origin main",
+  `git push origin main && echo "it's done"`,
+  "git push origin main; printf '%s\\n' \"$HOME\" `date` $(whoami) 'a b' \; echo !done #note",
+  "git push origin main\ncat <<'END' > notes.txt\nPriya's order\nEND",
+  `git push origin main && echo '${"x".repeat(6000)}'`,
+  "git push origin main && echo 'Zəhmət olmasa'",
+];
+const handedOver = nasty.map((command, i) => guard(shop, { session_id: `n${i}`, permission_mode: "default", tool_name: "Bash", tool_input: { command } }));
+const plainLine = /^node --title=crew-guard-[a-z-]+ \.claude\/crew\/tools\/ask\.js [a-f0-9]+ '[^']*'$/;
+check("whatever is in a command, the line handed to Codex is plain: bare words and one single-quoted text", handedOver.every((h) => h.decision === "allow" && plainLine.test(h.runs || "") && !h.runs.includes("'\\''")), handedOver.map((h) => (h.runs || h.reason).slice(0, 160)).join("\n"));
+check("a very long command is cut in what is shown, not in what is run", handedOver[4].runs.length < 4300 && /more characters\)'$/.test(handedOver[4].runs), handedOver[4].runs.slice(-80));
+// What runs after the yes is the command as it was written, quotes and all.
+const quoted = `git push origin main >/dev/null 2>&1; printf '%s' "it's \\"quoted\\"" > ${path.join(shop, "said.txt")}`;
+g = guard(shop, { session_id: "n9", permission_mode: "default", tool_name: "Bash", tool_input: { command: quoted } });
+const quotedId = ((g.runs || "").match(/ask\.js ([a-f0-9]+) /) || [])[1];
+spawnSync("node", [path.join(shop, ".claude/crew/hooks/guard.js"), "--tool", "codex"], { encoding: "utf8", env, input: JSON.stringify({ cwd: shop, session_id: "n9", permission_mode: "default", hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: g.runs } }) });
+ran = askTool(quotedId || "none");
+check("what runs after the yes is the command as it was written, with its own quotes", /\u02bc/.test(g.runs || "") && read(shop, "said.txt") === `it's "quoted"`, `${g.runs}\n${ran.stdout}${ran.stderr}\n${read(shop, "said.txt")}`);
+fs.rmSync(path.join(shop, "said.txt"), { force: true });
+
+// ---- A yes runs out. And the test of the prompt itself is asked every time.
+const approvalsFile = path.join(shop, ".claude/crew/state/approvals.json");
+fs.writeFileSync(approvalsFile, JSON.stringify({ e1: { "protected-branch:main": Date.now() + 60000 }, e2: { "protected-branch:main": Date.now() - 1000 } }));
+check("a yes that is still fresh counts, and one that ran out does not", guard(shop, { session_id: "e1", permission_mode: "default", tool_name: "Bash", tool_input: { command: "git push origin main" } }).runs === null && /crew-guard-protected-branch/.test(guard(shop, { session_id: "e2", permission_mode: "default", tool_name: "Bash", tool_input: { command: "git push origin main" } }).runs || ""), read(shop, ".claude/crew/state/approvals.json"));
+const liveCmd = "node .claude/crew/tools/doctor.js --ask";
+g = guard(shop, { session_id: "t1", permission_mode: "default", tool_name: "Bash", tool_input: { command: liveCmd } });
+let testId = ((g.runs || "").match(/ask\.js ([a-f0-9]+) /) || [])[1];
+spawnSync("node", [path.join(shop, ".claude/crew/hooks/guard.js"), "--tool", "codex"], { encoding: "utf8", env, input: JSON.stringify({ cwd: shop, session_id: "t1", permission_mode: "default", hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: g.runs } }) });
+ran = spawnSync("node", ["--title=crew-guard-ask", path.join(shop, ".claude/crew/tools/ask.js"), testId || "none", "shown"], { encoding: "utf8", env: Object.assign({}, env, { SHELL: "/bin/sh" }), cwd: shop });
+const again = guard(shop, { session_id: "t1", permission_mode: "default", tool_name: "Bash", tool_input: { command: liveCmd } });
+check("the live test of the prompt goes through the same path, says it works, and is asked again every time", /--title=crew-guard-ask /.test(g.runs || "") && ran.status === 0 && /The approval prompt works/.test(ran.stdout) && /--title=crew-guard-ask /.test(again.runs || ""), `${g.runs}\n${ran.stdout}${ran.stderr}\n${JSON.stringify(again)}`);
+ran = spawnSync("node", [path.join(shop, ".claude/crew/tools/doctor.js"), "--ask"], { encoding: "utf8", env, cwd: shop });
+check("run without the guard, the live test says so and does not claim that the prompt works", ran.status !== 0 && /ran without the guard seeing it/.test(ran.stdout) && !/The approval prompt works/.test(ran.stdout), ran.stdout + ran.stderr);
+
+// ---- When Codex did not ask, the ask tool says what is actually wrong.
+const codexHomeDir = path.join(tmp, "codex-settings");
+fs.mkdirSync(codexHomeDir, { recursive: true });
+const withHome = Object.assign({}, env, { CODEX_HOME: codexHomeDir, SHELL: "/bin/sh", PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` });
+const refuse = () => {
+  const h = guard(shop, { session_id: `d${Date.now()}`, permission_mode: "default", tool_name: "Bash", tool_input: { command: "git push origin main" } });
+  const id = ((h.runs || "").match(/ask\.js ([a-f0-9]+) /) || [])[1];
+  const x = spawnSync("node", ["--title=crew-guard-protected-branch", path.join(shop, ".claude/crew/tools/ask.js"), id || "none", "shown"], { encoding: "utf8", env: withHome, cwd: shop });
+  return x.stdout + x.stderr;
+};
+const trustBlock = (events) => `[projects.${JSON.stringify(shop)}]\ntrust_level = "trusted"\n\n` + events.map((e) => `[hooks.state.${JSON.stringify(`${path.join(shop, ".codex/hooks.json")}:${e}:0:0`)}]\ntrusted_hash = "sha256:test"\n`).join("\n");
+const rulesFile = path.join(shop, ".codex/rules/crew.rules");
+const rulesKept = fs.readFileSync(rulesFile, "utf8");
+fs.writeFileSync(path.join(codexHomeDir, "config.toml"), trustBlock(["session_start", "pre_tool_use", "permission_request", "post_tool_use", "stop"]));
+fs.rmSync(rulesFile);
+let said = refuse();
+check("no prompt because the rules file is gone: it says that", /Codex ran this without showing its approval prompt, so nothing was run\./.test(said) && /crew\.rules is missing/.test(said) && !/approve the crew's hooks with \/hooks/.test(said), said);
+fs.writeFileSync(rulesFile, rulesKept);
+fs.writeFileSync(path.join(codexHomeDir, "config.toml"), trustBlock(["session_start", "pre_tool_use", "post_tool_use"]));
+said = refuse();
+check("no prompt because the hook that notes the question is not approved: it says that, and how to approve it", /PermissionRequest hook, which notes that Codex asked, is not approved/.test(said) && /Run codex once in a terminal in this folder/.test(said), said);
+fs.writeFileSync(path.join(codexHomeDir, "config.toml"), trustBlock(["session_start", "pre_tool_use", "permission_request", "post_tool_use", "stop"]));
+said = refuse();
+check("no prompt although everything is in place: it says a restart is the likely cure and names the check to run", /started before the last crew update/.test(said) && /doctor\.js/.test(said), said);
+
+// ---- The doctor: every check, with what to do.
+for (const f of fs.readdirSync(path.join(shop, ".claude/crew/state/asks"))) fs.rmSync(path.join(shop, ".claude/crew/state/asks", f));
+const doctor = (envExtra, args) => { const x = spawnSync("node", [path.join(shop, ".claude/crew/tools/doctor.js")].concat(args || []), { encoding: "utf8", env: Object.assign({}, withHome, envExtra || {}), cwd: shop }); return { code: x.status, out: x.stdout + x.stderr }; };
+r = doctor();
+check("doctor: with everything in place it says so, and names what it could not check", r.code === 0 && /^ok +Codex trusts this folder\./m.test(r.out) && /^ok +All of the crew's hooks are approved in Codex/m.test(r.out) && /^ok +\.codex\/rules\/crew\.rules is in place/m.test(r.out) && /^ok +The line the guard hands to Codex is one Codex can read/m.test(r.out) && /^ok +The guard hands a command that needs a yes to the crew's ask tool\./m.test(r.out) && /^-- +No codex command on the PATH/m.test(r.out) && /Run node \.claude\/crew\/tools\/doctor\.js --ask/.test(r.out), r.out);
+refuse();
+r = doctor();
+check("doctor: it reports when Codex ran one of the guard's questions without asking", r.code === 1 && /^!! +1 time in the last day Codex ran a question of the guard without asking, and the ask tool refused\. The last one: git push origin main/m.test(r.out), r.out);
+fs.writeFileSync(path.join(codexHomeDir, "config.toml"), 'approval_policy = "never"\n\n' + trustBlock(["session_start", "pre_tool_use"]));
+fs.rmSync(rulesFile);
+r = doctor();
+check("doctor: it tells apart unapproved hooks, a missing rules file and a mode that never asks, each with what to do", r.code === 1 && /^!! +Not approved in Codex: PermissionRequest, PostToolUse, Stop\./m.test(r.out) && /^!! +\.codex\/rules\/crew\.rules is missing/m.test(r.out) && /^!! +Codex's settings file says approval_policy = "never"/m.test(r.out) && (r.out.match(/Do this:/g) || []).length >= 3, r.out);
+fs.writeFileSync(rulesFile, rulesKept);
+fs.writeFileSync(path.join(codexHomeDir, "config.toml"), "");
+r = doctor();
+check("doctor: a folder Codex does not trust is named as the first thing to fix", /^!! +Codex does not list this folder as trusted/m.test(r.out), r.out);
+const viaNpx = spawnSync("node", [path.resolve(__dirname, "..", "bin", "project-crew.js"), "doctor"], { encoding: "utf8", env: withHome, cwd: path.join(shop, "crew-knowledge") });
+check("npx project-crew doctor runs the same check for the project you are in, from any folder inside it", /The guard's own test passes\./.test(viaNpx.stdout) && /Codex does not list this folder as trusted/.test(viaNpx.stdout), viaNpx.stdout + viaNpx.stderr);
+for (const f of fs.readdirSync(path.join(shop, ".claude/crew/state/asks"))) fs.rmSync(path.join(shop, ".claude/crew/state/asks", f));
+fs.rmSync(approvalsFile, { force: true });
 
 // ---- What was changed is written down: the crew asks once, when a turn ends, for work the brain has no line for.
 const hook = (name, payload) => spawnSync("node", [path.join(shop, ".claude/crew/hooks", name)], { encoding: "utf8", env, input: JSON.stringify(Object.assign({ cwd: shop, session_id: "w1" }, payload)) });

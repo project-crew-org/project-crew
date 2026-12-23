@@ -15,10 +15,31 @@ const X = require("../lib/codex");
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const WRITE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const READ_ONLY_COMMANDS = new Set(["ls", "stat", "test", "[", "file", "which", "type"]);
-// Commands that show what is in a file, or copy it somewhere it can be read from. Naming a secret file to one of
-// these puts the secret in front of the AI. Other commands only use the file (ssh -i key, docker --env-file .env,
-// source .env): that is what a secret file is for, and the guard says nothing.
-const SHOWS_CONTENT = new Set(["cat", "head", "tail", "less", "more", "bat", "nl", "tac", "rev", "grep", "egrep", "fgrep", "rg", "ag", "ack", "awk", "gawk", "sed", "cut", "sort", "uniq", "tr", "strings", "xxd", "hexdump", "od", "base64", "diff", "cmp", "comm", "paste", "join", "column", "fold", "jq", "yq", "tee", "cp", "mv", "dd", "tar", "zip", "gzip", "bzip2", "xz", "7z", "pbcopy", "open", "code", "vim", "vi", "nano", "emacs", "view", "git"]);
+// What a command does with a secret file decides whether the guard speaks up, not the fact that it names one.
+// - It prints what is in the file (cat, head, awk ...), or searches it and prints the lines: the secret is shown.
+// - It copies the file to a place with another kind of name, or packs it: the copy is no longer watched.
+// - It sends the file somewhere (curl with @file).
+// Everything else only uses the file, checks it or compares it without printing, and the guard says nothing:
+// ssh -i key, docker --env-file .env, source .env, cmp -s, diff -q, grep -q, a checksum, ls, chmod, and a copy
+// that keeps a secret's name (cp shared/.env releases/42/.env).
+const PRINTS = new Set(["cat", "head", "tail", "less", "more", "bat", "nl", "tac", "rev", "awk", "gawk", "cut", "sort", "uniq", "tr", "strings", "xxd", "hexdump", "od", "base64", "comm", "paste", "join", "column", "fold", "jq", "yq"]);
+const SEARCHES = new Set(["grep", "egrep", "fgrep", "rg", "ag", "ack"]);
+const COPIES = new Set(["cp", "mv", "install", "ln"]);
+const PACKS = new Set(["tar", "zip", "gzip", "bzip2", "xz", "7z"]);
+// The last command of a pipeline that prints nothing of what it is fed: a count, a checksum, a yes or no.
+const SILENT_SINKS = new Set(["wc", "md5", "md5sum", "sha1sum", "sha256sum", "sha512sum", "shasum", "cksum", "b2sum"]);
+const quietSearch = (args) => args.some((a) => /^-[a-zA-Z]*[qclL]/.test(a) || /^--(quiet|silent|count|files-with-matches|files-without-match)$/.test(a));
+const quietCompare = (name, args) => (name === "cmp" ? !args.some((a) => /^-[a-zA-Z]*[lb]/.test(a) || a === "--verbose" || a === "--print-bytes") : args.some((a) => /^-[a-zA-Z]*q/.test(a) || a === "--brief"));
+const inPlace = (name, args) => (name === "sed" && args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith("--in-place"))) || (name === "perl" && args.some((a) => /^-[a-zA-Z]*i/.test(a)));
+// Does this command, as the end of a pipeline, print nothing of what comes in?
+function silentSink(words) {
+  const name = words.length ? path.basename(words[0]) : "";
+  const args = words.slice(1);
+  if (SILENT_SINKS.has(name)) return true;
+  if (SEARCHES.has(name)) return quietSearch(args);
+  if (name === "cmp" || name === "diff") return quietCompare(name, args);
+  return args.includes("--password-stdin");
+}
 const MODIFY_COMMANDS = new Set(["rm", "mv", "cp", "tee", "truncate", "chmod", "chown", "ln", "install", "dd", "shred", "unlink"]);
 // Redirect targets that write nothing anyone keeps.
 const DISCARD_TARGETS = new Set(["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"]);
@@ -328,6 +349,8 @@ function splitShell(cmd) {
     if (c === " " || c === "\t") { pushWord(); continue; }
     if (c === "\n" || c === ";" || c === "|" || c === "&") {
       if (c === "&" && cmd[i + 1] === ">") { pushWord(); pendingRedirect = ">"; i++; if (cmd[i + 1] === ">") i++; continue; }
+      // "a | b": what a prints goes to b, not to the screen. ("a || b" is not a pipe.)
+      if (c === "|" && cmd[i + 1] !== "|") { pushWord(); seg.pipe = true; }
       endSegment();
       if ((c === "|" || c === "&") && cmd[i + 1] === c) i++;
       continue;
@@ -483,7 +506,8 @@ function checkRm(args, cwd, guard, project) {
   const danger = new Set(["/", home, path.dirname(home), project, path.join(project, guard.brainDir)]);
   for (const t of args.filter((a) => !a.startsWith("-"))) {
     const abs = t === "*" || t === "." ? cwd : path.resolve(cwd, C.expandHome(t));
-    if (danger.has(abs) || path.basename(abs) === ".git" || t === ".." || t.startsWith("../..")) {
+    // The project itself, the brain, a repository, or a folder the project is inside of.
+    if (danger.has(abs) || path.basename(abs) === ".git" || (project + path.sep).startsWith(abs.replace(/\/+$/, "") + path.sep)) {
       return flag("destructive-rm", `rm -r on "${t}" deletes the project, the brain or a repository.`, t);
     }
   }
@@ -508,7 +532,8 @@ function matchesBlockedCommand(words, rule) {
 const GIT_SHOWS_CONTENT = /^(-p|-u|--patch|-c|--cc|-U\d*|--unified|--word-diff|--color-words|-S|-G|--pickaxe|-L)/;
 function gitNamesPathOnly(args) {
   const sub = args.find((a) => !a.startsWith("-"));
-  if (["check-ignore", "ls-files", "status"].includes(sub)) return true;
+  if (["check-ignore", "ls-files", "status", "rm", "mv", "restore", "checkout", "update-index", "ls-tree", "check-attr"].includes(sub)) return true;
+  if (sub === "diff") return args.some((a) => /^--(stat|shortstat|numstat|name-only|name-status|quiet)$/.test(a)) && !args.some((a) => GIT_SHOWS_CONTENT.test(a));
   if (sub === "log" || sub === "rev-list") return !args.some((a) => GIT_SHOWS_CONTENT.test(a));
   return false;
 }
@@ -522,9 +547,12 @@ function gitTagWrites(rest) {
 
 // The commands inside $( ... ) and backticks, wherever they are, double quotes included: the shell runs them all.
 // Nothing inside single quotes is run, so that is left alone.
-function substitutions(cmd) {
+function substitutions(cmd, keptOuter) {
   const out = [];
   let quote = null;
+  // The output of $( ... ) is kept, not printed, when it goes into a variable: X=$(...), export X=$(...),
+  // export $(...). Reading a secret that way only uses it.
+  const keptAt = (i) => Boolean(keptOuter) || /(?:^|[\s;&|(])(?:(?:export|declare|local|readonly|typeset)\s+(?:-\w+\s+)*)?[A-Za-z_][A-Za-z0-9_]*=["']?$/.test(cmd.slice(0, i)) || /(?:^|[\s;&|(])export\s+["']?$/.test(cmd.slice(0, i));
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
     if (quote === "'") { if (c === "'") quote = null; continue; }
@@ -536,16 +564,95 @@ function substitutions(cmd) {
       let j = i + 2;
       for (; j < cmd.length && depth > 0; j++) { if (cmd[j] === "(") depth++; else if (cmd[j] === ")") depth--; }
       const inner = cmd.slice(i + 2, depth === 0 ? j - 1 : j);
-      out.push(inner, ...substitutions(inner));
+      const kept = keptAt(i);
+      out.push({ text: inner, kept }, ...substitutions(inner, kept));
       i = j - 1;
       continue;
     }
     if (c === "`") {
       const j = cmd.indexOf("`", i + 1);
-      if (j > i) { const inner = cmd.slice(i + 1, j); out.push(inner, ...substitutions(inner)); i = j; }
+      if (j > i) { const inner = cmd.slice(i + 1, j); const kept = keptAt(i); out.push({ text: inner, kept }, ...substitutions(inner, kept)); i = j; }
     }
   }
   return out;
+}
+
+// The same text with every $( ... ) and backtick part taken out. Each of those is checked as a command of its
+// own, with what is known about where its output goes, so it must not be read again as words of the command
+// around it.
+function withoutSubstitutions(cmd) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote === "'") { if (c === "'") quote = null; out += c; continue; }
+    if (c === "\\") { out += c + (cmd[i + 1] || ""); i++; continue; }
+    if (c === "'" && quote === null) { quote = "'"; out += c; continue; }
+    if (c === '"') { quote = quote === '"' ? null : '"'; out += c; continue; }
+    if (c === "$" && cmd[i + 1] === "(" && cmd[i + 2] !== "(") {
+      let depth = 1;
+      let j = i + 2;
+      for (; j < cmd.length && depth > 0; j++) { if (cmd[j] === "(") depth++; else if (cmd[j] === ")") depth--; }
+      out += "SUBST";
+      i = j - 1;
+      continue;
+    }
+    if (c === "`") {
+      const j = cmd.indexOf("`", i + 1);
+      if (j > i) { out += "SUBST"; i = j; continue; }
+    }
+    out += c;
+  }
+  return out;
+}
+
+// What a command does with a secret file it names, if anything the guard should speak up about.
+// Returns { cand, what } or null.
+function secretExposure(name, args, seg, cwd, guard, project) {
+  const secretIn = (words) => {
+    for (const w of words) for (const cand of wordPathCandidates(w)) if (isSecret(cand, cwd, guard, project)) return cand;
+    return null;
+  };
+  if (name === "curl" || name === "wget") {
+    const cand = secretIn(args.filter((w) => w.includes("@")).map((w) => w.slice(w.indexOf("@"))));
+    return cand ? { cand, what: `${name} sends ${cand}, a file that looks like a secret.` } : null;
+  }
+  if (COPIES.has(name)) {
+    const plain = args.filter((a) => !a.startsWith("-"));
+    if (plain.length < 2) return null;
+    const dest = plain[plain.length - 1];
+    const cand = secretIn(plain.slice(0, -1));
+    if (!cand) return null;
+    // A copy that keeps a secret's name stays a secret the guard watches: releases/42/.env, .env.backup.
+    // A folder, or a place named by a variable, keeps the file's own name.
+    let folder = dest.endsWith("/") || dest.includes("$");
+    if (!folder) { try { folder = fs.statSync(path.resolve(cwd, C.expandHome(dest))).isDirectory(); } catch (err) { folder = false; } }
+    if (folder || isSecret(dest, cwd, guard, project)) return null;
+    return { cand, what: `${name} puts ${cand}, a file that looks like a secret, at ${dest}, where the guard no longer watches it.` };
+  }
+  if (name === "dd") {
+    const cand = secretIn(args.filter((a) => a.startsWith("if=")));
+    const to = (args.find((a) => a.startsWith("of=")) || "").slice(3);
+    if (!cand || (to && isSecret(to, cwd, guard, project))) return null;
+    return { cand, what: `dd copies ${cand}, a file that looks like a secret, to ${to || "the screen"}.` };
+  }
+  if (PACKS.has(name)) {
+    const cand = secretIn(args);
+    return cand ? { cand, what: `${name} packs ${cand}, a file that looks like a secret, into an archive.` } : null;
+  }
+  if (name === "git") {
+    if (gitNamesPathOnly(args)) return null;
+    const cand = secretIn(args);
+    return cand ? { cand, what: `git on ${cand} can show or commit a file that looks like a secret.` } : null;
+  }
+  let shows = PRINTS.has(name);
+  if (SEARCHES.has(name)) shows = !quietSearch(args);
+  if (name === "diff" || name === "cmp") shows = !quietCompare(name, args);
+  if (name === "sed" || name === "perl") shows = name === "sed" && !inPlace(name, args);
+  // Printed into a variable, into a pipe that ends in a count or a checksum, or to nowhere: nothing is shown.
+  if (!shows || seg.silent) return null;
+  const cand = secretIn(args);
+  return cand ? { cand, what: `${name} on ${cand} shows a file that looks like a secret.` } : null;
 }
 
 function checkSegment(seg, cwd, guard, project, agent) {
@@ -559,6 +666,12 @@ function checkSegment(seg, cwd, guard, project, agent) {
   if (uninstalls && words.includes("apply")) {
     if (agent === "main") return flag("crew-uninstall", "this removes Project Crew from the project. The brain stays.", "uninstall");
     return deny("Blocked by crew guard: removing the crew is a person's decision. A person runs /crew-uninstall.", "crew-uninstall");
+  }
+
+  // The live test of the approval prompt (doctor.js --ask). It is always a question, whatever the team set,
+  // and nothing changes whichever way it is answered.
+  if (words.some((w) => /(^|\/)doctor\.js$/.test(w)) && words.includes("--ask")) {
+    return ask("Crew guard: this is a test of the approval prompt. Nothing changes whichever way you answer.", "ask-test", "doctor");
   }
 
   // The crew's tool for changing a guard rule. Looking is free; a change is the person's to approve.
@@ -602,20 +715,10 @@ function checkSegment(seg, cwd, guard, project, agent) {
     if (r.op !== "<" && isCrewDefinition(r.target, cwd, guard, project)) return crewDefinitionDecision(r.target, agent);
   }
 
-  // Only a command that shows or copies what is in a file. curl and wget send a file when it is named with @.
-  const sends = name === "curl" || name === "wget";
-  if ((SHOWS_CONTENT.has(name) && !(name === "git" && gitNamesPathOnly(args))) || sends) {
-    for (const w of args) {
-      if (sends && !w.includes("@")) continue;
-      for (const cand of wordPathCandidates(sends ? w.slice(w.indexOf("@")) : w)) {
-        if (isSecret(cand, cwd, guard, project)) {
-          return flag("secret-file", `${name} on ${cand} ${sends ? "sends" : "shows"} a file that looks like a secret.`, cand, isCompanySecret(cand, cwd, guard, project));
-        }
-      }
-    }
-  }
+  const exposed = name ? secretExposure(name, args, seg, cwd, guard, project) : null;
+  if (exposed) return flag("secret-file", exposed.what, exposed.cand, isCompanySecret(exposed.cand, cwd, guard, project));
 
-  const modifies = MODIFY_COMMANDS.has(name) || (name === "sed" && args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith("--in-place"))) || (name === "perl" && args.some((a) => /^-[a-zA-Z]*i/.test(a)));
+  const modifies = MODIFY_COMMANDS.has(name) || inPlace(name, args);
   if (modifies) {
     for (const w of args) {
       for (const cand of wordPathCandidates(w)) {
@@ -669,10 +772,18 @@ function checkBash(input, cwd, guard, project, agent) {
   // The command line itself, then every command the shell would run inside it: $( ... ) and backticks,
   // including the ones written inside double quotes.
   let asking = piped;
-  for (const line of [cmd].concat(substitutions(cmd))) {
+  for (const line of [{ text: cmd, kept: false }].concat(substitutions(cmd))) {
     // Follow "cd" inside the command, so "cd docs; sed -i ... page.md" is checked against docs/page.md.
     let here = cwd;
-    for (const seg of splitShell(line)) {
+    const segs = splitShell(withoutSubstitutions(line.text));
+    segs.forEach((seg, i) => {
+      // Where does what this command prints go? Into a variable, to nowhere, or down a pipe that ends in a
+      // command printing none of it: then nothing is shown.
+      let end = i;
+      while (segs[end].pipe && end + 1 < segs.length) end++;
+      seg.silent = line.kept || seg.redirects.some((r) => r.op.startsWith(">") && r.target === "/dev/null") || (end > i && silentSink(stripWrappers(segs[end].words)));
+    });
+    for (const seg of segs) {
       const words = stripWrappers(seg.words);
       if (words[0] === "cd") {
         const to = words[1] && words[1] !== "-" ? words[1] : null;
@@ -758,7 +869,36 @@ function audit(payload, project, event, rule) {
   });
 }
 
-const shellQuote = (s) => (/^[A-Za-z0-9_\/.:=@%+,-]+$/.test(s) ? s : `'${String(s).replace(/'/g, "'\\''")}'`);
+// ---------- handing a question to Codex ----------
+// Codex asks the person before a command that one of its rules marks "prompt". It finds the command by reading
+// the shell line, and it can only read a plain line: a program name and arguments that are bare words or
+// single-quoted text. The usual way to write a quote inside single quotes ('it'\''s') is more than it reads:
+// it then takes the line for something it does not know, matches no rule, and runs it without asking. So the
+// line handed over is kept plain. The command is there for the person to read, with every single quote shown as
+// a lookalike character; what is run afterwards is the command as it was written, taken from the guard's record.
+const PLAIN_WORD = /^[A-Za-z0-9_\/.:=@%+,-]+$/;
+const SHOWN_LIMIT = 4000;
+function shownCommand(command) {
+  let s = String(command).replace(/'/g, "\u02bc").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ");
+  if (s.length > SHOWN_LIMIT) s = `${s.slice(0, SHOWN_LIMIT)} ... (${s.length - SHOWN_LIMIT} more characters)`;
+  return `'${s}'`;
+}
+// The line Codex is given in place of the command, or null when it cannot be written plainly.
+function handoff(project, cwd, rule, id, command) {
+  const tool = path.relative(cwd, path.join(C.crewDir(project), "tools", "ask.js")) || "ask.js";
+  if (tool.includes("'")) return null;
+  return `node --title=${X.askTitle(rule)} ${PLAIN_WORD.test(tool) ? tool : `'${tool}'`} ${id} ${shownCommand(command)}`;
+}
+// Is this a line Codex can read: bare words and single-quoted texts, nothing else?
+function isPlainLine(line) {
+  let rest = String(line);
+  while (rest.length) {
+    const m = rest.match(/^(?:[A-Za-z0-9_\/.:=@%+,-]+|'[^']*')(?: +|$)/);
+    if (!m) return false;
+    rest = rest.slice(m[0].length);
+  }
+  return true;
+}
 
 function answer(permissionDecision, reason, more) {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: Object.assign({ hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason: reason }, more || {}) }));
@@ -768,9 +908,10 @@ function emit(decision, payload, project) {
   const session = payload && payload.session_id;
   const cwd = (payload && payload.cwd) || project;
   if (decision.kind === "ask") {
-    // A yes given a short while ago to the same question, in this session, still counts.
-    if (C.approved(project, session, approvalKey(decision))) return;
-    const record = { rule: decision.rule, key: approvalKey(decision), session, ts: Date.now(), cwd };
+    // A yes given a short while ago to the same question, in this session, still counts. The test of the
+    // prompt itself is asked every time.
+    if (decision.rule !== "ask-test" && C.approved(project, session, approvalKey(decision))) return;
+    const record = { rule: decision.rule, key: approvalKey(decision), session, ts: Date.now(), cwd, mode: payload.permission_mode || null };
     if (TOOL !== "codex") {
       // Claude Code asks the person itself. The record lets the hook that runs after the call remember the yes.
       if (!process.env.CREW_SELFTEST) C.writeAsk(project, C.callId(payload), record);
@@ -788,11 +929,17 @@ function emit(decision, payload, project) {
     if (payload.tool_name === "Bash") {
       const command = String((payload.tool_input || {}).command || "");
       const id = C.askId(JSON.stringify([session, command, Date.now()]));
-      C.writeAsk(project, id, Object.assign(record, { command }));
-      audit(payload, project, "ask", decision.rule);
-      const tool = path.relative(cwd, path.join(C.crewDir(project), "tools", "ask.js")) || "ask.js";
-      const wrapped = `node --title=${X.askTitle(decision.rule)} ${shellQuote(tool)} ${id} ${shellQuote(command)}`;
-      return answer("allow", decision.reason, { updatedInput: Object.assign({}, payload.tool_input, { command: wrapped }) });
+      const wrapped = handoff(project, cwd, decision.rule, id, command);
+      if (wrapped && isPlainLine(wrapped)) {
+        C.writeAsk(project, id, Object.assign(record, { command }));
+        audit(payload, project, "ask", decision.rule);
+        return answer("allow", decision.reason, { updatedInput: Object.assign({}, payload.tool_input, { command: wrapped }) });
+      }
+      // The folder's own path has a quote in it, so no plain line can name the crew's tool. Say so, not "blocked".
+      decision = deny(`Crew guard: ${decision.reason.replace(/^Crew guard: /, "")} The guard cannot hand this question to Codex from here, because the path of this folder has a quote character in it. Run the command from the project's own folder, or tell the person.`, decision.rule);
+      decision.plain = true;
+      audit(payload, project, "blocked", decision.rule);
+      return answer("deny", decision.reason);
     }
     // Codex asks about shell commands only. A file change is sent back to be made as one, and then it is asked.
     const what = decision.reason.replace(/^Crew guard: /, "").replace(/ Approve only if you asked for it\.$/, "");
@@ -801,7 +948,7 @@ function emit(decision, payload, project) {
       decision = deny(`Crew guard: this is not blocked. It needs the person's yes, and Codex can only ask them about a shell command, not about a patch. ${what} ${guardFile ? `To change what a guard rule does, run this now: ${HOW_TO_SET} ("list" in place of the rule shows them all).` : "Make this same change now with one shell command that names the file (a redirect, cp, tee or sed -i)."} Codex will ask the person, and the change is made when they say yes. Doing it this way is what the guard wants, not a way around it.`, decision.rule);
       decision.plain = true;
     } else {
-      decision = deny(`Blocked by crew guard: ${what} The guard cannot put this question to the person in Codex. If they want Codex's own approvals to decide it, they set "${decision.rule}": "allow" under "decisions" in .claude/crew/guard.json.`, decision.rule);
+      decision = deny(`Blocked by crew guard: ${what} The guard has no way to put a question about this kind of tool call to the person in Codex. If they want Codex's own approvals to decide these, run: node .claude/crew/tools/guard-set.js ${decision.rule} allow`, decision.rule);
       decision.plain = true;
     }
   }
@@ -846,4 +993,7 @@ if (require.main === module) main();
 module.exports = {
   DEFAULT_DECISIONS,
   settle,
+  handoff,
+  isPlainLine,
+  shownCommand,
   patchTargets, decide, splitShell, stripWrappers, checkMcp, DEFAULT_GUARD };

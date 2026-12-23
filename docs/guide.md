@@ -120,7 +120,7 @@ It asks before:
 
 - a push to a protected branch, a force push, or deleting a protected branch;
 - a deploy command that changes a real environment (`kubectl apply`, `helm upgrade`, `terraform apply`, `mvn deploy`, `docker push` and others). A dry run is free;
-- opening or sending a secret (`.env`, keys, credentials). Using one is free: a key given to `ssh -i`, an env file given to a command;
+- showing or sending a secret (`.env`, keys, credentials), packing one, or copying one to an ordinary file name. Using one is free: a key given to `ssh -i`, an env file given to a command, a value loaded with `export`. So is checking one without printing it (`cmp -s`, `diff -q`, `grep -q`, a checksum, `ls`), and a copy that keeps a secret's name, like `cp shared/.env releases/42/.env`;
 - deleting the project, the brain or `.git`, and a download piped into a shell;
 - a change to the crew's own settings, the guard's rules included;
 - merging, approving or declining a pull request, and writes over MCP.
@@ -232,6 +232,8 @@ What is different in Codex today:
 
 - **The guard's questions are Codex's own approval prompts.** Setup writes a rules file, `.codex/rules/crew.rules`, that makes Codex ask before a command the guard wants a yes for. You answer it like any other Codex prompt. A yes answers the guard; Codex's sandbox may still ask separately when the command needs the network. If Codex runs with every approval switched off, there is nobody to ask, so these actions go through and are noted in the audit log. That is what **Full Access** means in the Codex app. To work with full access and still be asked by the guard, put `approval_policy = "on-request"` and `sandbox_mode = "danger-full-access"` at the top of `~/.codex/config.toml`, choose the custom permissions mode in the app, and start a new chat.
 - **Setup asks to leave the sandbox.** Codex does not let a command write into `.codex/`, so setup, update and uninstall ask for your approval to run outside the sandbox. The script checks first and changes nothing if it may not write there.
+- **If a prompt does not appear,** run `npx project-crew doctor` in the project. It checks the whole path and says what to fix. Then tell Codex to run `node .claude/crew/tools/doctor.js --ask`: its prompt must appear, and nothing changes whichever way you answer. If Codex runs one of the guard's questions without asking, nothing is run and the message names the cause.
+- **Automatic review.** If you let Codex review approvals by itself (its automatic review, which `codex exec` uses), it answers the guard's questions in your place. That is Codex's setting, not the crew's.
 - **These hooks run:** the session brief, the guard and the audit log. Work that was not recorded in the brain is noted and shows in the next session's brief; Codex is never held up at the end of a turn for it. The voice check and the note on text from outside do not run yet.
 - **No helper members for MCP servers** yet.
 - **Models.** Codex uses its own model. A member's place in the cost profile becomes how much thinking it gets: low, medium or high.

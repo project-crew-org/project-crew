@@ -3,6 +3,7 @@
 //   npx project-crew              install, or update to this version
 //   npx project-crew check        show what is installed
 //   npx project-crew uninstall    remove the kit from this computer
+//   npx project-crew doctor       check that the crew works in the project you are in, end to end
 // It copies the kit to ~/.project-crew (set PROJECT_CREW_HOME to change that) and links it into
 // Claude Code's skills folder, the same links ./install.sh makes for a clone. When Codex is on the computer, the
 // crew's commands are added for it too.
@@ -105,13 +106,27 @@ function check() {
   console.log(`Project Crew ${versionOf(kit)} (${via}): ${TARGET} -> ${to}`);
 }
 
+// Runs the newest check this package has, on the project the person is in. A project whose crew is older
+// still gets today's diagnosis, and is told to update.
+function doctor() {
+  const { spawnSync } = require("child_process");
+  let project = process.cwd();
+  for (let dir = project; ; dir = path.dirname(dir)) {
+    if (exists(path.join(dir, ".claude", "crew", "config.json"))) { project = dir; break; }
+    if (dir === path.dirname(dir)) break;
+  }
+  const r = spawnSync(process.execPath, [path.join(SOURCE, "skill", "scripts", "tools", "doctor.js"), "--project", project].concat(process.argv.slice(3)), { stdio: "inherit" });
+  process.exit(r.status === null ? 2 : r.status);
+}
+
 function main() {
   const cmd = process.argv[2] || "install";
   if (cmd === "install" || cmd === "update") return install();
   if (cmd === "uninstall" || cmd === "--uninstall") return uninstall();
   if (cmd === "check" || cmd === "--check") return check();
+  if (cmd === "doctor") return doctor();
   if (cmd === "--version" || cmd === "-v") return console.log(versionOf(SOURCE));
-  console.log("Usage: npx project-crew [install | check | uninstall]");
+  console.log("Usage: npx project-crew [install | check | doctor | uninstall]");
   process.exit(cmd === "--help" || cmd === "-h" ? 0 : 2);
 }
 

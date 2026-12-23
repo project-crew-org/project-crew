@@ -247,6 +247,13 @@ function askFile(project, id) {
 function writeAsk(project, id, record) {
   const file = askFile(project, id);
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  // Questions that were never answered are thrown away after a day, so the folder stays small.
+  try {
+    for (const f of fs.readdirSync(path.dirname(file))) {
+      const old = path.join(path.dirname(file), f);
+      if (Date.now() - fs.statSync(old).mtimeMs > 24 * 3600 * 1000) fs.unlinkSync(old);
+    }
+  } catch (err) { /* tidying up is not worth failing for */ }
   fs.writeFileSync(file, JSON.stringify(record) + "\n");
 }
 

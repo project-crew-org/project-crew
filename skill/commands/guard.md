@@ -30,6 +30,8 @@ Input after `guard`: `status` (default), `test`, or `explain <rule>`.
 
 Run `node .claude/crew/tools/guard-selftest.js` and show its output as it is. Nothing runs for real: the guard only decides. Test blocks aren't written to the audit log.
 
+When the person says a prompt did not appear, or the guard's question was not asked, run `node .claude/crew/tools/doctor.js` and show its output as it is. It checks the whole path from the guard to the tool's approval prompt and says what to fix. Then run `node .claude/crew/tools/doctor.js --ask`: the guard wants a yes for it, so the tool's own prompt must appear for the person. Nothing changes whichever way they answer.
+
 ## explain <rule>
 
 Explain the named rule (for example `protected-branch`, `secret-file`, `deploy-command`, `agent-scope`, `mcp-block`) in 2-3 sentences: what it watches, why, and whether it asks or blocks in this project.

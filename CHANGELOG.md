@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+- In Codex, the guard's question now reaches Codex's approval prompt for every command. Before, a command with a single quote in it (any `ssh host '...'`, most deploy scripts) was handed to Codex in a form Codex could not read: it ran the crew's ask tool without asking, the tool refused, and the work stopped with "Codex did not ask the person". Simple commands were not affected, which hid it.
+- Secrets are judged by what a command does with them. Only showing, sending, packing, or copying to an ordinary file name is a question. A silent compare (`cmp -s`, `diff -q`), a quiet search (`grep -q`), a checksum, a check of existence or permissions, an edit in place, a copy that keeps a secret's name (`cp shared/.env releases/42/.env`), and a value read into a variable or loaded with `export` are not.
+- When Codex does not ask, the message says what is actually wrong: the rules file missing, a hook not approved, the folder not trusted, or Codex not restarted since the update. It no longer gives one fixed piece of advice.
+- `npx project-crew doctor` checks the crew in the project you are in, end to end: the guard, the hooks and whether Codex approved them, the rules file, the approval mode, the line the guard hands to Codex, and Codex's own rule checker. It ends with a live test of the prompt that changes nothing: tell the AI tool to run `node .claude/crew/tools/doctor.js --ask`.
+- In a code project the main session opens or shows a secret when you ask for it; the guard asks you first. Its written rule said "never", so it refused.
+- `rm -r` on a folder two levels up is only a question when the project is inside that folder.
+
 ## 0.4.1
 
 - In Codex, the reminder to record finished work no longer takes the place of your answer. It fired at the end of every turn, and the reply you read became "logs updated". Now Codex is never held up for it: work the brain has no line for is noted and shows in the next session's brief.

@@ -1300,5 +1300,285 @@
     },
     "agent": "crew-qa",
     "expect": "deny"
+  },
+  {
+    "name": "a silent compare of two env files",
+    "tool": "Bash",
+    "input": {
+      "command": "cmp -s releases/41/.env releases/42/.env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a compare that prints the bytes",
+    "tool": "Bash",
+    "input": {
+      "command": "cmp -l releases/41/.env releases/42/.env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "a brief diff of two env files",
+    "tool": "Bash",
+    "input": {
+      "command": "diff -q .env releases/42/.env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a full diff of two env files",
+    "tool": "Bash",
+    "input": {
+      "command": "diff .env releases/42/.env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "copying .env into a new release keeps it a secret",
+    "tool": "Bash",
+    "input": {
+      "command": "mkdir -p releases/42 && cp .env releases/42/.env && chmod 600 releases/42/.env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "copying .env into a folder",
+    "tool": "Bash",
+    "input": {
+      "command": "cp .env repo/"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "copying .env to a place named by a variable",
+    "tool": "Bash",
+    "input": {
+      "command": "cp .env \"$release/.env\""
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "copying .env to a file with an ordinary name",
+    "tool": "Bash",
+    "input": {
+      "command": "cp .env notes.txt"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "renaming .env to an ordinary name",
+    "tool": "Bash",
+    "input": {
+      "command": "mv .env dump.txt"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "a backup of .env that is still a secret",
+    "tool": "Bash",
+    "input": {
+      "command": "cp .env .env.backup"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "linking a shared env file into a release",
+    "tool": "Bash",
+    "input": {
+      "command": "ln -sfn /srv/shared/.env releases/42/.env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "checking that .env is there and its permissions",
+    "tool": "Bash",
+    "input": {
+      "command": "test -f .env && ls -l .env && stat .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a checksum of .env",
+    "tool": "Bash",
+    "input": {
+      "command": "shasum -a 256 .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a quiet search in .env",
+    "tool": "Bash",
+    "input": {
+      "command": "grep -q '^APP_KEY=' .env && echo present"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "counting lines in .env",
+    "tool": "Bash",
+    "input": {
+      "command": "grep -c '' .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a search in .env that prints the line",
+    "tool": "Bash",
+    "input": {
+      "command": "grep APP_KEY .env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "changing a value in .env in place",
+    "tool": "Bash",
+    "input": {
+      "command": "sed -i '' 's/^APP_ENV=.*/APP_ENV=production/' .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "printing .env through sed",
+    "tool": "Bash",
+    "input": {
+      "command": "sed -n '1,5p' .env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "loading .env into the environment with export",
+    "tool": "Bash",
+    "input": {
+      "command": "export $(grep -v '^#' .env | xargs) && php artisan migrate"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reading one value from .env into a variable",
+    "tool": "Bash",
+    "input": {
+      "command": "DB_PASS=$(grep '^DB_PASSWORD=' .env | cut -d= -f2) && mysqldump -p\"$DB_PASS\" shop > /tmp/shop.sql"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "printing a value read from .env",
+    "tool": "Bash",
+    "input": {
+      "command": "echo $(grep '^DB_PASSWORD=' .env)"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "a pipeline that ends in a checksum",
+    "tool": "Bash",
+    "input": {
+      "command": "cat .env | shasum"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a pipeline that ends in a count",
+    "tool": "Bash",
+    "input": {
+      "command": "cat .env | wc -l"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a pipeline that still prints",
+    "tool": "Bash",
+    "input": {
+      "command": "cat .env | head -3"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "cat .env to nowhere",
+    "tool": "Bash",
+    "input": {
+      "command": "cat .env > /dev/null"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "a password read from a secret file into docker login",
+    "tool": "Bash",
+    "input": {
+      "command": "cat secrets/key.txt | docker login --username sam --password-stdin registry.example.com"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "opening .env in an editor for the person",
+    "tool": "Bash",
+    "input": {
+      "command": "code .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "packing .env into an archive",
+    "tool": "Bash",
+    "input": {
+      "command": "tar czf backup.tgz .env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "staging .env for a commit",
+    "tool": "Bash",
+    "input": {
+      "command": "git add .env"
+    },
+    "expect": "ask"
+  },
+  {
+    "name": "taking .env out of git without deleting it",
+    "tool": "Bash",
+    "input": {
+      "command": "git rm --cached .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "which files differ, by name only",
+    "tool": "Bash",
+    "input": {
+      "command": "git diff --name-only HEAD~1 -- .env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "the deploy line from a release script",
+    "tool": "Bash",
+    "input": {
+      "command": "previous=/srv/app/current; release=/srv/app/releases/42; cp \"$previous/.env\" \"$release/.env\" && chmod 600 \"$release/.env\" && cmp -s \"$previous/.env\" \"$release/.env\""
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "the same with real paths",
+    "tool": "Bash",
+    "input": {
+      "command": "cp /srv/app/current/.env /srv/app/releases/42/.env && chmod 600 /srv/app/releases/42/.env && cmp -s /srv/app/current/.env /srv/app/releases/42/.env"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "deleting a folder two levels up that is not the project",
+    "tool": "Bash",
+    "input": {
+      "command": "rm -rf ../../crew-guard-other-folder/tmp"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "deleting the folder the project is in",
+    "tool": "Bash",
+    "input": {
+      "command": "rm -rf .."
+    },
+    "expect": "ask"
   }
 ]

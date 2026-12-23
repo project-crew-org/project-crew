@@ -63,6 +63,9 @@ No. Only the MCP servers your project declares in its `.mcp.json` shape the crew
 **Does it work with Codex?**
 Yes. In Codex, type `$crew-setup` in the project; in Claude Code, `/crew-setup --codex` adds Codex to a project that has the crew. Both tools then share one brain, one guard and one audit log. In Codex you trust the folder and approve the crew's hooks with `/hooks` first. The guard's questions come as Codex's own approval prompts, so you can answer them from a phone connected to the session too. Codex's Full Access mode never asks, so there the guard lets its questions through; the guide says which setting gives you full access and the prompts. The guide lists every difference.
 
+**Codex ran something of the guard's "without showing its approval prompt". What now?**
+Nothing was run, and the message names the cause it found. For the whole picture run `npx project-crew doctor` in the project: it checks the hooks and whether Codex approved them, the rules file, the approval mode and the hand-over to Codex, and says what to do about each. Then tell Codex to run `node .claude/crew/tools/doctor.js --ask`: its allow or block prompt must appear, and nothing changes whichever way you answer. Codex reads its rules only when it starts, so after an update quit it and open it again.
+
 **How do I know there is a new version?**
 Run `/crew-update`. It checks the kit's repository, shows what's new and updates when you say yes. The session brief also says when the installed kit is newer than the project's crew. `CHANGELOG.md` says what changed.
 

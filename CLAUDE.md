@@ -10,6 +10,8 @@ node tests/run-hooks.js && node tests/run-other-hooks.js && node tests/run-setup
 
 All of them pass before every commit. `npm test` runs the same list.
 
+`node tests/live-codex.js` runs the guard's questions through a real Codex. It needs the `codex` command, signed in, so it is not in the list. Run it before a release that touches the guard, the hooks or the Codex side: feeding the guard made-up tool calls does not show what Codex does with its answer.
+
 The kit is also an npm package (`package.json`, `bin/project-crew.js`). Its version is `skill/VERSION`; keep the two the same.
 
 ## What goes in this repo
